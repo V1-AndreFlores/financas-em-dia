@@ -1,7 +1,7 @@
 # Referência do Projeto — Finanças em Dia
 
-Última atualização: 16/07/2026  
-Versão da referência: 1.1.5
+Última atualização: 14/08/2026  
+Versão da referência: 1.1.6
 
 ## 1. Identidade
 
@@ -385,3 +385,18 @@ Os plugins estáticos correspondentes estão configurados em `app.json`. O `expo
 5. Gerar um único ZIP contendo somente arquivos modificados, preservando `financas-em-dia/...`.
 6. Informar a linha do Expo e a linha do GitHub.
 7. Validar TypeScript e bundles antes do pacote.
+
+## 26. Previsão do saldo — versão 1.1.6
+
+Na tela Início, o card **Saldo consolidado ao final do ciclo** passa a apresentar também a **Previsão do saldo** como informação secundária.
+
+Regras:
+
+- O **Saldo consolidado** permanece inalterado: saldos iniciais válidos + receitas efetivadas - despesas efetivadas até o final do ciclo selecionado.
+- A **Previsão do saldo** parte do saldo consolidado e adiciona receitas pendentes e subtrai despesas pendentes com data menor ou igual ao final do ciclo selecionado.
+- Pendências de ciclos anteriores entram na previsão enquanto permanecerem pendentes e sua data for menor ou igual ao fim do ciclo consultado.
+- Lançamentos com data posterior ao fim do ciclo consultado não entram na previsão.
+- O cálculo é acumulativo até o fim do ciclo, para manter a mesma referência temporal do saldo consolidado.
+- A informação é apresentada com baixo destaque visual.
+- Quando a previsão for negativa, somente o valor previsto usa a cor de despesa, em tamanho de legenda, preservando a hierarquia visual do saldo consolidado.
+- Nenhuma alteração no snapshot persistido ou migração de banco é necessária.

@@ -1,6 +1,6 @@
 # Finanças em Dia
 
-Versão atual: **1.1.4**
+Versão atual: **1.1.6**
 
 Aplicativo mobile e web, offline-first, para controle financeiro pessoal. Construído com React Native, Expo e TypeScript.
 
@@ -40,6 +40,7 @@ npm run typecheck
 - Receitas, despesas e resultado do ciclo consideram lançamentos efetivados e pendentes, oferecendo uma visão financeira projetada.
 - Valores pendentes são separados em **A receber** e **A pagar**, evitando a soma ambígua de créditos e débitos.
 - O saldo consolidado continua representando somente saldos iniciais e movimentações efetivadas.
+- A **Previsão do saldo** parte do saldo consolidado e acrescenta receitas pendentes e subtrai despesas pendentes com data até o fim do ciclo selecionado, inclusive pendências de ciclos anteriores.
 - Navegação compartilhada entre ciclos anteriores e futuros.
 - Cadastro de receitas e despesas únicas.
 - Lançamentos recorrentes com frequência semanal, quinzenal, mensal ou anual.
@@ -53,6 +54,7 @@ npm run typecheck
 - Exclusão em cascata dos lançamentos vinculados à conta, mediante confirmação.
 - Cadastro, edição e exclusão de categorias; lançamentos de categorias removidas são realocados para Outros.
 - Saldo consolidado calculado até o final do ciclo selecionado.
+- Previsão do saldo ao final do ciclo, considerando todas as pendências acumuladas até a data final selecionada.
 - Lembretes locais para despesas pendentes.
 - Bloqueio por biometria ou PIN.
 - Tema claro como padrão e tema escuro persistente até nova alteração do usuário.
@@ -61,6 +63,23 @@ npm run typecheck
 - Modais próprios e consistentes com a identidade visual do aplicativo.
 - Formulários e modais ajustam a rolagem automaticamente para manter o campo ativo visível acima do teclado.
 - Seleção de categoria estabilizada no cadastro de lançamentos, inclusive após salvar uma movimentação.
+
+
+## Previsão do saldo
+
+Na tela **Início**, o card **Saldo consolidado ao final do ciclo** apresenta também uma previsão discreta do saldo.
+
+A regra é:
+
+```text
+Previsão do saldo = Saldo consolidado
+                  + Receitas pendentes até o fim do ciclo
+                  - Despesas pendentes até o fim do ciclo
+```
+
+A previsão considera lançamentos pendentes cuja data seja menor ou igual ao final do ciclo selecionado, inclusive pendências originadas em ciclos anteriores. Lançamentos posteriores ao fim do ciclo ficam de fora. O saldo consolidado permanece inalterado e continua usando somente movimentações efetivadas.
+
+Quando a previsão é negativa, o valor é exibido em vermelho, mantendo tamanho de legenda para sinalizar risco sem competir visualmente com o saldo consolidado.
 
 ## Datas
 

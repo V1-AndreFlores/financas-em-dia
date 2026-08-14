@@ -1,9 +1,9 @@
 {
   "project": "Finanças em Dia",
-  "baselineVersion": "1.1.4",
-  "generatedAt": "2026-07-14T13:10:52.021Z",
+  "baselineVersion": "1.1.6",
+  "generatedAt": "2026-08-14T12:51:09.827Z",
   "algorithm": "SHA-256",
-  "fileCount": 82,
+  "fileCount": 86,
   "files": [
     {
       "path": ".gitignore",
@@ -11,9 +11,14 @@
       "sha256": "5936b94a73a28b6735de672b54c2c058a33c9ae1edb62d87d6a4418e14447805"
     },
     {
+      "path": "app.config.js",
+      "size": 883,
+      "sha256": "512d9c69a98211c1160b74d8b8377c8bb9ca4ad414f0d62857f038dd2326dd13"
+    },
+    {
       "path": "app.json",
       "size": 1607,
-      "sha256": "24918f69480f9652de30f8ddb6af89e01a4abd5c89f2a459a8085e936d962a84"
+      "sha256": "bd7f82ac6eb2b6a5db95f91dc28dfc412074618e991600ae3b431375669115d0"
     },
     {
       "path": "App.tsx",
@@ -22,28 +27,33 @@
     },
     {
       "path": "assets/android-icon-background.png",
-      "size": 17549,
-      "sha256": "fb139c2dee362ebf2070e23b96da6fc0d43f8492de38b8af1fd7223e19b5861d"
+      "size": 1135411,
+      "sha256": "07532763baa6f5aa86902bcd2c15bc6b12239804d16308b0b60297c9c4a55ae1"
     },
     {
       "path": "assets/android-icon-foreground.png",
-      "size": 78796,
-      "sha256": "9e3d0315a33c6799de601dd34cd8bf8cc3a8d16f3bf75592baec2ceb7240b391"
+      "size": 1216484,
+      "sha256": "040aefc7d0a38136a0944b1925cb7ff77f8f2313f52860273c95cd673c9c5886"
     },
     {
       "path": "assets/android-icon-monochrome.png",
-      "size": 4140,
-      "sha256": "6371fc2c12e33ad2215a86c281db3d682a81bebe7c957a842c13b8bf00cceb83"
+      "size": 891218,
+      "sha256": "2cf45ae1349048961816323bdfa47149c35394972437ca297cd07ddc9f62d6fd"
     },
     {
       "path": "assets/favicon.png",
-      "size": 1129,
-      "sha256": "a4e030697a7571b3e95d31860e4da55d2f98e5e861e2b55e414f45a8556828ba"
+      "size": 1438907,
+      "sha256": "e8071783c13be8e6bba1f878f90cb58c04760a9e01493c614f61d6dbed165f7f"
+    },
+    {
+      "path": "assets/icon.jpg",
+      "size": 33991,
+      "sha256": "4574428e12f507d593477e3923429c32711d8c3f1eecf8369cb36d0877836b67"
     },
     {
       "path": "assets/icon.png",
-      "size": 393493,
-      "sha256": "119462bb78eb240a65c869fc067ee599639b3cb5a41953f25c07b17d2a8c7e0f"
+      "size": 1451716,
+      "sha256": "bd964a0d5dca4f458318b73b5dc9c67ecc9a92aa9f7d60574d2b67fcfd854524"
     },
     {
       "path": "assets/images/splash.png",
@@ -52,8 +62,13 @@
     },
     {
       "path": "assets/splash-icon.png",
-      "size": 17547,
-      "sha256": "5f4c0a732b6325bf4071d9124d2ae67e037cb24fcc9c482ef82bea742109a3b8"
+      "size": 1234198,
+      "sha256": "eab589a0afa26f8a4c24ef5094d63568332d7be3e35ed80205fb4a8afb4ce0d3"
+    },
+    {
+      "path": "eas.json",
+      "size": 421,
+      "sha256": "ba62b68d4b3cf805e614d9aea442f3c5845b046289f6676a7d5556fc47edaa00"
     },
     {
       "path": "index.ts",
@@ -67,33 +82,33 @@
     },
     {
       "path": "package-lock.json",
-      "size": 254879,
-      "sha256": "710f16fa2151aa6ec165b852a7f7e450686267a3ea6259190bdeb264a6c87ebb"
+      "size": 255439,
+      "sha256": "f588e0af062ced588629440496afd1262d8ea7855a44d81b5c56cb2763818ef1"
     },
     {
       "path": "package.json",
-      "size": 1401,
-      "sha256": "3625fb6cb0611877e935856eb6542662fb7a2b332cbd97057112e712a19b45f2"
+      "size": 1441,
+      "sha256": "fe2f0ad0ddf368a34cb9a4d97e23562e9454841bbc6aef30cea2513ff0480541"
     },
     {
       "path": "README.md",
-      "size": 6308,
-      "sha256": "ac41e6f2a29b5cc331c5edbf83ab4806952b4b54090a51961573f03620d288f6"
+      "size": 7429,
+      "sha256": "b2347367aedc5d7f339d3a30ee962d500ef9a738cba5e62cd7a65417bc78d41f"
     },
     {
       "path": "Referencia_Projeto_FinancasEmDia.md",
-      "size": 12067,
-      "sha256": "630bdf496cff2c5671af3bf56bf24d90932b2f75fca40ad852cf0df12fa0dc12"
+      "size": 14935,
+      "sha256": "7e0120cc6fab13460d0a62950bdffdc7756632e75dc45853d646f2da50bee58b"
     },
     {
       "path": "RELATORIO_VALIDACAO.md",
-      "size": 2285,
-      "sha256": "45220abb50472ee5c4b21dc1cf941d92dff31320e7b0409a23d2062100971980"
+      "size": 2543,
+      "sha256": "146e96007216cd45bf6ebb86f6bfd9b13e783147eefa0e276f633666ed13d599"
     },
     {
       "path": "scripts/generate-project-manifest.mjs",
       "size": 1575,
-      "sha256": "6ad8426a4006358c69b006643ed4eb1e9ae5807d5488367972ffabe6980fb337"
+      "sha256": "3bd473c0faf6b773d73ac1223a61c32f0e72f503ce3353dd59c34ebb9afc7ccc"
     },
     {
       "path": "src/application/navigation/AppNavigator.tsx",
@@ -139,6 +154,11 @@
       "path": "src/domain/repositories/IAppDataRepository.ts",
       "size": 212,
       "sha256": "9a53dd17d068590108a31637a697b0ce48a014054d9bfa7ef7e73261228650ab"
+    },
+    {
+      "path": "src/domain/services/financialBalance.ts",
+      "size": 2036,
+      "sha256": "5402a43a2f16b866ed41bb75a388535a5476fc9f730bbf912c1e027c8c5a811f"
     },
     {
       "path": "src/features/accounts/accountsSlice.ts",
@@ -352,8 +372,8 @@
     },
     {
       "path": "src/presentation/screens/HomeScreen.tsx",
-      "size": 6367,
-      "sha256": "82403f7269a5c9e366a6c148037c6c09cdc0db94a1dc41e794f6002706d55cfd"
+      "size": 6178,
+      "sha256": "5ac09f45cad64f6184a50b6ca96e6e74f225f5aad48981b116832e07075b02b4"
     },
     {
       "path": "src/presentation/screens/ReportsScreen.tsx",

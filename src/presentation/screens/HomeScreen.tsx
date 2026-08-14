@@ -1,6 +1,7 @@
 import { StyleSheet, View } from 'react-native';
 
 import { useAppSelector } from '../../application/store/hooks';
+import { calculateFinancialBalanceSummary } from '../../domain/services/financialBalance';
 import { formatCurrency } from '../../shared/utils/currency';
 import {
   getFinancialPeriod,
@@ -54,24 +55,10 @@ export function HomeScreen() {
     )
     .reduce((total, transaction) => total + transaction.amountInCents, 0);
 
-  const accountInitialBalance = accounts
-    .filter(
-      (account) =>
-        account.isActive &&
-        account.initialBalanceDate <= period.end,
-    )
-    .reduce((total, account) => total + account.initialBalanceInCents, 0);
-
-  const paidThroughPeriodEnd = transactions.filter(
-    (transaction) => transaction.status === 'paid' && transaction.date <= period.end,
-  );
-  const accumulatedIncome = paidThroughPeriodEnd
-    .filter((transaction) => transaction.type === 'income')
-    .reduce((total, transaction) => total + transaction.amountInCents, 0);
-  const accumulatedExpenses = paidThroughPeriodEnd
-    .filter((transaction) => transaction.type === 'expense')
-    .reduce((total, transaction) => total + transaction.amountInCents, 0);
-  const balance = accountInitialBalance + accumulatedIncome - accumulatedExpenses;
+  const {
+    consolidatedBalanceInCents: balance,
+    projectedBalanceInCents: projectedBalance,
+  } = calculateFinancialBalanceSummary(accounts, transactions, period.end);
 
   const recentTransactions = [...currentTransactions]
     .sort((a, b) => {
@@ -96,6 +83,15 @@ export function HomeScreen() {
         <AppText color="muted">Saldo consolidado ao final do ciclo</AppText>
         <AppText variant="hero" color={balance < 0 ? 'expense' : 'primary'}>
           {formatCurrency(balance)}
+        </AppText>
+        <AppText variant="caption" color="muted" style={styles.projectedBalance}>
+          Previsão do saldo:{' '}
+          <AppText
+            variant="caption"
+            color={projectedBalance < 0 ? 'expense' : 'muted'}
+          >
+            {formatCurrency(projectedBalance)}
+          </AppText>
         </AppText>
         <AppText variant="caption" color="muted">
           Considera os saldos iniciais e todos os lançamentos efetivados até {period.end.split('-').reverse().join('/')}.
@@ -170,6 +166,9 @@ export function HomeScreen() {
 const styles = StyleSheet.create({
   balanceCard: {
     marginBottom: 16,
+  },
+  projectedBalance: {
+    marginBottom: 8,
   },
   summaryGrid: {
     flexDirection: 'row',
