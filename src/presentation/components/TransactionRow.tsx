@@ -1,34 +1,86 @@
-import { Pressable, StyleSheet, View } from 'react-native';
+import type { Category } from '../../domain/entities/Category';
+import { isoDateToBr, todayIsoDate } from '../../shared/utils/date';
+import { Pressable, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 
 import type { FinancialTransaction } from '../../domain/entities/Transaction';
 import { formatCurrency } from '../../shared/utils/currency';
-import { isoDateToBr } from '../../shared/utils/date';
 import { getTransactionSeriesLabel } from '../../shared/utils/transactionSeries';
+import { transactionCategoryIcon, transactionDisplayStatus } from '../models/transactionList';
+import { categoryVisualIcon } from '../models/categoryPresentation';
 import { AppText } from './AppText';
 import { useAppTheme } from '../theme/AppThemeProvider';
 
 interface TransactionRowProps {
-  transaction: FinancialTransaction;
+  transaction: FinancialTransaction & { cardPaymentId?: string; debtPaymentId?: string; incomeReceiptId?: string };
   categoryName: string;
+  category?: Category;
+  parentCategory?: Category;
   accountName: string;
   onPress?: () => void;
+  selected?: boolean;
+  groupedByDate?: boolean;
+  card?: boolean;
 }
 
 export function TransactionRow({
   transaction,
   categoryName,
+  category: classification,
+  parentCategory,
   accountName,
   onPress,
+  selected,
+  groupedByDate = false,
+  card = false,
 }: TransactionRowProps) {
   const { theme } = useAppTheme();
+  const { width, fontScale } = useWindowDimensions();
   const isExpense = transaction.type === 'expense';
-  const color = isExpense ? theme.colors.expense : theme.colors.income;
+  const color = transaction.transferId ? theme.colors.primary : isExpense ? theme.colors.expense : theme.colors.income;
   const seriesLabel = getTransactionSeriesLabel(transaction);
+  const status = transactionDisplayStatus(transaction, todayIsoDate());
+
+  if (card) {
+    const customIcon=!transaction.transferId&&!transaction.cardPaymentId&&!transaction.debtPaymentId&&classification?categoryVisualIcon(classification,parentCategory):undefined;
+    const customColor=!transaction.transferId&&!transaction.cardPaymentId&&!transaction.debtPaymentId?classification?.color:undefined;
+    const statusColor = theme.colors[status.tone];
+    const stacked = width / Math.max(1, fontScale) < 365 || formatCurrency(transaction.amountInCents).length > 17;
+    const category = transaction.debtPaymentId ? 'Dívida' : transaction.cardPaymentId ? 'Fatura' : transaction.transferId ? (isExpense ? 'Transferência enviada' : 'Transferência recebida') : categoryName;
+    const managed = transaction.incomeReceiptId || transaction.debtPaymentId || transaction.cardPaymentId;
+    return <Pressable
+      onPress={onPress}
+      accessibilityRole={selected !== undefined ? 'checkbox' : onPress ? 'button' : undefined}
+      accessibilityState={selected === undefined ? undefined : { checked: selected }}
+      style={({ pressed }) => [cardStyles.card, { backgroundColor: selected ? theme.colors.accentSurface : theme.colors.surface, borderColor: selected ? theme.colors.primary : theme.colors.border, opacity: pressed && onPress ? 0.8 : 1 }]}
+    >
+      <View style={[cardStyles.icon, { backgroundColor: `${color}18` }]}>
+        <Ionicons name={selected !== undefined ? (selected ? 'checkbox-outline' : 'square-outline') : (customIcon??transactionCategoryIcon({...transaction,categoryId:parentCategory?.id??transaction.categoryId}))} size={25} color={color}/>
+      </View>
+      <View style={[cardStyles.main, stacked && cardStyles.stacked]}>
+        <View style={cardStyles.text}>
+          <AppText style={cardStyles.description}>{transaction.description}</AppText>
+          <View style={{flexDirection:'row',alignItems:'center',gap:5}}>{customColor&&<View style={{width:10,height:10,borderRadius:5,backgroundColor:customColor,borderWidth:1,borderColor:theme.colors.inputBorder}}/>}<AppText variant="caption" color="muted" style={{flexShrink:1}}>{category}</AppText></View>
+          <View style={cardStyles.account}><Ionicons name="wallet-outline" color={theme.colors.muted} size={15}/><AppText variant="caption" color="muted" style={cardStyles.accountText}>{accountName}</AppText></View>
+          {seriesLabel && <AppText variant="caption" color="muted">{seriesLabel}</AppText>}
+          {!!managed && <AppText variant="caption" color="muted">Gerenciado no módulo correspondente</AppText>}
+        </View>
+        <View style={[cardStyles.amount, stacked && cardStyles.amountStacked]}>
+          <AppText style={[cardStyles.money, { color }]}>{isExpense ? '-' : '+'} {formatCurrency(transaction.amountInCents)}</AppText>
+          <View style={[cardStyles.status, { borderColor: `${statusColor}88`, backgroundColor: `${statusColor}12` }]}>
+            <Ionicons name={transaction.status === 'paid' ? 'checkmark' : 'time-outline'} size={15} color={statusColor}/>
+            <AppText variant="caption" style={{ color: statusColor, fontWeight: '600', flexShrink: 1 }}>{status.label}</AppText>
+          </View>
+        </View>
+      </View>
+    </Pressable>;
+  }
 
   return (
     <Pressable
       onPress={onPress}
+      accessibilityRole={selected !== undefined ? 'checkbox' : onPress ? 'button' : undefined}
+      accessibilityState={selected === undefined ? undefined : { checked: selected }}
       style={({ pressed }) => [
         styles.container,
         {
@@ -39,7 +91,7 @@ export function TransactionRow({
     >
       <View style={[styles.icon, { backgroundColor: `${color}18` }]}>
         <Ionicons
-          name={isExpense ? 'arrow-down-outline' : 'arrow-up-outline'}
+          name={selected !== undefined ? (selected ? 'checkbox-outline' : 'square-outline') : transaction.transferId ? 'swap-horizontal-outline' : isExpense ? 'arrow-down-outline' : 'arrow-up-outline'}
           size={20}
           color={color}
         />
@@ -49,8 +101,8 @@ export function TransactionRow({
         <AppText style={styles.description} numberOfLines={1}>
           {transaction.description}
         </AppText>
-        <AppText variant="caption" color="muted" numberOfLines={1}>
-          {categoryName} · {accountName} · {isoDateToBr(transaction.date)}
+        <AppText variant="caption" color="muted" numberOfLines={2}>
+          {transaction.incomeReceiptId ? `${categoryName} · histórico em Ajustes` : transaction.debtPaymentId ? 'Dívida · correção em Finanças' : transaction.cardPaymentId ? 'Fatura · correção em Finanças' : transaction.transferId ? (isExpense ? 'Transferência enviada' : 'Transferência recebida') : categoryName} · {accountName}{groupedByDate ? '' : ` · ${isoDateToBr(transaction.date)}`}
           {seriesLabel ? ` · ${seriesLabel}` : ''}
         </AppText>
       </View>
@@ -68,7 +120,7 @@ export function TransactionRow({
                 : theme.colors.warning,
           }}
         >
-          {transaction.status === 'paid' ? 'Efetivado' : 'Pendente'}
+          {status.label}
         </AppText>
       </View>
     </Pressable>
@@ -105,4 +157,19 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     width: 40,
   },
+});
+
+const cardStyles = StyleSheet.create({
+  card: { flexDirection: 'row', alignItems: 'center', borderWidth: StyleSheet.hairlineWidth, borderRadius: 15, padding: 11, gap: 10, minHeight: 76 },
+  icon: { width: 46, height: 46, borderRadius: 13, alignItems: 'center', justifyContent: 'center' },
+  main: { flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', gap: 8 },
+  stacked: { flexDirection: 'column', alignItems: 'stretch' },
+  text: { flex: 1, minWidth: 0, gap: 2 },
+  description: { fontSize: 16, lineHeight: 21, fontWeight: '700' },
+  account: { flexDirection: 'row', alignItems: 'center', gap: 5 },
+  accountText: { flex: 1 },
+  amount: { flexShrink: 1, maxWidth: '54%', alignItems: 'flex-end', gap: 5 },
+  amountStacked: { maxWidth: '100%', alignItems: 'flex-start' },
+  money: { fontSize: 16, lineHeight: 22, fontWeight: '700', fontVariant: ['tabular-nums'] },
+  status: { flexDirection: 'row', alignItems: 'center', borderWidth: 1, borderRadius: 20, paddingHorizontal: 7, paddingVertical: 3, gap: 4 },
 });

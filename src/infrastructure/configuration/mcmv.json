@@ -1,0 +1,161 @@
+{
+  "schemaVersion": 1,
+  "revision": 1,
+  "scope": "urban-residential-purchase",
+  "currency": "BRL",
+  "reviewedAt": "2026-12-13",
+  "validFrom": "2026-12-13",
+  "reviewBy": "2027-03-13",
+  "maxTermMonths": 420,
+  "incomeCommitmentReferenceBps": 3000,
+  "bands": [
+    {
+      "id": 1,
+      "minIncomeInCents": 1,
+      "maxIncomeInCents": 320000,
+      "propertyLimit": {
+        "kind": "municipal",
+        "minInCents": 21000000,
+        "maxInCents": 27500000
+      }
+    },
+    {
+      "id": 2,
+      "minIncomeInCents": 320001,
+      "maxIncomeInCents": 500000,
+      "propertyLimit": {
+        "kind": "municipal",
+        "minInCents": 21000000,
+        "maxInCents": 27500000
+      }
+    },
+    {
+      "id": 3,
+      "minIncomeInCents": 500001,
+      "maxIncomeInCents": 960000,
+      "propertyLimit": {
+        "kind": "national",
+        "minInCents": 40000000,
+        "maxInCents": 40000000
+      }
+    },
+    {
+      "id": 4,
+      "minIncomeInCents": 960001,
+      "maxIncomeInCents": 1300000,
+      "propertyLimit": {
+        "kind": "national",
+        "minInCents": 60000000,
+        "maxInCents": 60000000
+      }
+    }
+  ],
+  "interestTiers": [
+    {
+      "bandId": 1,
+      "minIncomeInCents": 1,
+      "maxIncomeInCents": 216000,
+      "annualNominalRateBps": {
+        "northNortheastFgtsHolder": 400,
+        "otherRegionsFgtsHolder": 425,
+        "northNortheastNonHolder": 450,
+        "otherRegionsNonHolder": 475
+      }
+    },
+    {
+      "bandId": 1,
+      "minIncomeInCents": 216001,
+      "maxIncomeInCents": 285000,
+      "annualNominalRateBps": {
+        "northNortheastFgtsHolder": 425,
+        "otherRegionsFgtsHolder": 450,
+        "northNortheastNonHolder": 475,
+        "otherRegionsNonHolder": 500
+      }
+    },
+    {
+      "bandId": 1,
+      "minIncomeInCents": 285001,
+      "maxIncomeInCents": 320000,
+      "annualNominalRateBps": {
+        "northNortheastFgtsHolder": 450,
+        "otherRegionsFgtsHolder": 475,
+        "northNortheastNonHolder": 500,
+        "otherRegionsNonHolder": 525
+      }
+    },
+    {
+      "bandId": 2,
+      "minIncomeInCents": 320001,
+      "maxIncomeInCents": 350000,
+      "annualNominalRateBps": {
+        "northNortheastFgtsHolder": 475,
+        "otherRegionsFgtsHolder": 500,
+        "northNortheastNonHolder": 525,
+        "otherRegionsNonHolder": 550
+      }
+    },
+    {
+      "bandId": 2,
+      "minIncomeInCents": 350001,
+      "maxIncomeInCents": 400000,
+      "annualNominalRateBps": {
+        "northNortheastFgtsHolder": 550,
+        "otherRegionsFgtsHolder": 550,
+        "northNortheastNonHolder": 600,
+        "otherRegionsNonHolder": 600
+      }
+    },
+    {
+      "bandId": 2,
+      "minIncomeInCents": 400001,
+      "maxIncomeInCents": 500000,
+      "annualNominalRateBps": {
+        "northNortheastFgtsHolder": 650,
+        "otherRegionsFgtsHolder": 650,
+        "northNortheastNonHolder": 700,
+        "otherRegionsNonHolder": 700
+      }
+    },
+    {
+      "bandId": 3,
+      "minIncomeInCents": 500001,
+      "maxIncomeInCents": 960000,
+      "annualNominalRateBps": {
+        "northNortheastFgtsHolder": 766,
+        "otherRegionsFgtsHolder": 766,
+        "northNortheastNonHolder": 816,
+        "otherRegionsNonHolder": 816
+      }
+    },
+    {
+      "bandId": 4,
+      "minIncomeInCents": 960001,
+      "maxIncomeInCents": 1300000,
+      "annualNominalRateBps": {
+        "northNortheastFgtsHolder": 1000,
+        "otherRegionsFgtsHolder": 1000,
+        "northNortheastNonHolder": 1000,
+        "otherRegionsNonHolder": 1000
+      }
+    }
+  ],
+  "subsidy": {
+    "maxIncomeInCents": 500000,
+    "northMaxInCents": 6500000,
+    "otherRegionsMaxInCents": 5500000
+  },
+  "classMediaProgramLtv": {
+    "usedSouthSoutheastBps": 6000,
+    "otherPriceBps": 8000,
+    "otherSacBps": 9000
+  },
+  "sources": {
+    "financedLine": "https://www.gov.br/cidades/pt-br/acesso-a-informacao/acoes-e-programas/habitacao/programa-minha-casa-minha-vida/mcmv-fgts",
+    "classMedia": "https://www.gov.br/cidades/pt-br/acesso-a-informacao/acoes-e-programas/habitacao/programa-minha-casa-minha-vida/minha-casa-minha-vida-classe-media/minha-casa-minha-vida-classe-media-1",
+    "incomeOrdinance": "https://www.gov.br/secom/pt-br/acompanhe-a-secom/noticias/2026/04/nova-portaria-atualiza-limites-de-renda-bruta-familiar-admitidos-para-familias-atendidas-pelo-minha-casa-minha-vida",
+    "municipalLimits": "https://www.caixa.gov.br/Downloads/fgts-tabela-municipios/TABELA_MUNICIPIOS_VIGENCIA_01JAN2026.xlsx",
+    "commitmentReference": "https://www.caixa.gov.br/voce/habitacao/financiamento-de-imoveis/Paginas/default.aspx",
+    "officialSimulator": "https://www.simuladorhabitacao.caixa.gov.br/"
+  }
+}

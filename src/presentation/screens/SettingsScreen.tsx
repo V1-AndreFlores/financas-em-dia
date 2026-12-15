@@ -1,55 +1,40 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
-import { Platform, StyleSheet, View } from 'react-native';
+import { useEffect, useRef, useState } from 'react';
+import type { BottomTabScreenProps } from '@react-navigation/bottom-tabs';
+import type { RootTabParamList } from '../../application/navigation/AppNavigator';
+import { Linking, Platform, StyleSheet, View } from 'react-native';
 
+import { deleteLocalRecoveryBackup, loadLocalRecoveryBackup, replaceLocalData, saveLocalRecoveryBackup } from '../../application/store';
 import { useAppDispatch, useAppSelector } from '../../application/store/hooks';
-import type { Account } from '../../domain/entities/Account';
-import type { Category } from '../../domain/entities/Category';
 import type { AppLockMode, ThemePreference } from '../../domain/entities/Settings';
-import {
-  accountAdded,
-  accountDeleted,
-  accountsReplaced,
-  accountUpdated,
-} from '../../features/accounts/accountsSlice';
-import {
-  categoriesReplaced,
-  categoryAdded,
-  categoryDeleted,
-  categoryUpdated,
-} from '../../features/categories/categoriesSlice';
 import {
   appLockModeChanged,
   financialMonthStartDayChanged,
   notificationSettingsChanged,
-  settingsReplaced,
   themeChanged,
 } from '../../features/settings/settingsSlice';
-import {
-  transactionsCategoryReassigned,
-  transactionsDeletedByAccountId,
-  transactionsReplaced,
-} from '../../features/transactions/transactionsSlice';
+import { clearAndroidBackupArtifacts } from '../../infrastructure/backup/androidBackupFiles';
+import { cleanupStatementFiles } from '../../infrastructure/reports/statementFiles';
 import { notificationService } from '../../infrastructure/notifications/notificationService';
-import { appDataRepository } from '../../infrastructure/persistence/appDataRepository';
 import { securityService } from '../../infrastructure/security/securityService';
-import { createInitialSnapshot } from '../../infrastructure/seed/createInitialSnapshot';
 import { formatCurrency } from '../../shared/utils/currency';
-import { isoDateToBr } from '../../shared/utils/date';
-import { AccountFormModal } from '../components/AccountFormModal';
+import { isoDateToBr, todayIsoDate } from '../../shared/utils/date';
 import { AppButton } from '../components/AppButton';
 import { AppCard } from '../components/AppCard';
 import { AppDialog } from '../components/AppDialog';
 import { AppHeader } from '../components/AppHeader';
 import { AppScreen } from '../components/AppScreen';
 import { AppText } from '../components/AppText';
-import { CategoryFormModal } from '../components/CategoryFormModal';
+import { CategorySettingsSection } from '../components/CategorySettingsSection';
+import { IncomeSection } from '../components/IncomeSection';
 import { FilterChip } from '../components/FilterChip';
 import { FormTextInput } from '../components/FormTextInput';
 import { PinSetupModal } from '../components/PinSetupModal';
+import { PortableBackupSection } from '../components/PortableBackupSection';
 import { SectionTitle } from '../components/SectionTitle';
+import { DetailDisclosure, ModuleBack, ModuleMenu, useModulePage, type ModuleItem } from '../components/ModuleMenu';
 
 const MODAL_TRANSITION_DELAY = 190;
-const FALLBACK_CATEGORY_ID = 'category-other';
+const PRIVACY_POLICY_URL = 'https://v1-andreflores.github.io/politica-de-privacidade/financas-em-dia/';
 
 interface FeedbackDialogState {
   title: string;
@@ -57,61 +42,61 @@ interface FeedbackDialogState {
   actionTitle?: string;
 }
 
-function getCategoryTypeLabel(category: Category): string {
-  if (category.type === 'expense') {
-    return 'Despesa';
-  }
+type SettingsPage = 'income' | 'categories' | 'appearance' | 'cycle' | 'reminders' | 'security' | 'backup';
+const financialMenu: readonly ModuleItem<SettingsPage>[] = [
+  { id: 'categories', title: 'Categorias', icon: 'pricetags-outline' },
+];
+const preferencesMenu: readonly ModuleItem<SettingsPage>[] = [
+  { id: 'appearance', title: 'Aparência', icon: 'color-palette-outline' },
+  { id: 'cycle', title: 'Período financeiro', icon: 'calendar-outline' },
+  { id: 'reminders', title: 'Lembretes', icon: 'notifications-outline' },
+];
+const legacyIncomeMenu: ModuleItem<SettingsPage> = { id: 'income', title: 'Histórico de receitas detalhadas', icon: 'document-text-outline' };
+const securityMenu: readonly ModuleItem<SettingsPage>[] = [
+  { id: 'security', title: 'Proteção do aplicativo', icon: 'lock-closed-outline' },
+  { id: 'backup', title: 'Backup e restauração', icon: 'shield-checkmark-outline' },
+];
 
-  if (category.type === 'income') {
-    return 'Receita';
-  }
-
-  return 'Despesa e receita';
-}
-
-export function SettingsScreen() {
+export function SettingsScreen({ route, navigation }: BottomTabScreenProps<RootTabParamList, 'Ajustes'>) {
+  const { page, open, close } = useModulePage<SettingsPage>();
+  useEffect(() => {
+    if (route.params?.module) {
+      open(route.params.module);
+      navigation.setParams({ module: undefined });
+    }
+  }, [route.params?.module, navigation, open]);
   const dispatch = useAppDispatch();
-  const accounts = useAppSelector((state) => state.accounts?.items ?? []);
-  const categories = useAppSelector((state) => state.categories?.items ?? []);
-  const transactions = useAppSelector((state) => state.transactions?.items ?? []);
+  const incomeRecords = useAppSelector(state => state.income.items);
   const settings = useAppSelector((state) => state.settings);
 
   const [financialDayInput, setFinancialDayInput] = useState(
     String(settings.financialMonthStartDay),
   );
-  const [accountEditorVisible, setAccountEditorVisible] = useState(false);
-  const [editingAccount, setEditingAccount] = useState<Account | null>(null);
-  const [accountPendingDeletion, setAccountPendingDeletion] =
-    useState<Account | null>(null);
-  const [categoryEditorVisible, setCategoryEditorVisible] = useState(false);
-  const [editingCategory, setEditingCategory] = useState<Category | null>(null);
-  const [categoryPendingDeletion, setCategoryPendingDeletion] =
-    useState<Category | null>(null);
   const [pinSetupVisible, setPinSetupVisible] = useState(false);
   const [feedbackDialog, setFeedbackDialog] =
     useState<FeedbackDialogState | null>(null);
-  const [resetConfirmationVisible, setResetConfirmationVisible] = useState(false);
-  const feedbackTransitionTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const [dataAction, setDataAction] = useState<'transactions' | 'factory' | 'restore' | 'backup' | 'deleteBackup' | null>(null);
+  const [dataBusy, setDataBusy] = useState(false);
+  const dataBusyRef = useRef(false);
+  const [backupDate, setBackupDate] = useState<string | null>(null);
+  const [backupReadFailed, setBackupReadFailed] = useState(false);
 
-  const accountLinkedTransactionCount = useMemo(
-    () =>
-      accountPendingDeletion
-        ? transactions.filter(
-            (transaction) => transaction.accountId === accountPendingDeletion.id,
-          ).length
-        : 0,
-    [accountPendingDeletion, transactions],
-  );
-  const categoryLinkedTransactionCount = useMemo(
-    () =>
-      categoryPendingDeletion
-        ? transactions.filter(
-            (transaction) =>
-              transaction.categoryId === categoryPendingDeletion.id,
-          ).length
-        : 0,
-    [categoryPendingDeletion, transactions],
-  );
+  const refreshBackup = async () => {
+    try {
+      const backup = await loadLocalRecoveryBackup();
+      setBackupDate(backup?.createdAt ?? null);
+      setBackupReadFailed(false);
+    } catch {
+      setBackupDate(null);
+      setBackupReadFailed(true);
+    }
+  };
+
+  useEffect(() => { void refreshBackup(); }, []);
+  useEffect(() => {
+    setFinancialDayInput(String(settings.financialMonthStartDay));
+  }, [settings.financialMonthStartDay]);
+  const feedbackTransitionTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useEffect(
     () => () => {
@@ -155,134 +140,6 @@ export function SettingsScreen() {
 
     dispatch(financialMonthStartDayChanged(day));
     showFeedback('Ciclo atualizado', `O ciclo financeiro começará no dia ${day}.`);
-  };
-
-  const saveAccount = (account: Account) => {
-    if (editingAccount) {
-      dispatch(accountUpdated(account));
-    } else {
-      dispatch(accountAdded(account));
-    }
-
-    const wasEditing = editingAccount !== null;
-    setAccountEditorVisible(false);
-    setEditingAccount(null);
-    showFeedback(
-      wasEditing ? 'Conta atualizada' : 'Conta adicionada',
-      'O nome, o tipo e o saldo inicial foram salvos.',
-    );
-  };
-
-  const confirmDeleteAccount = () => {
-    if (!accountPendingDeletion) {
-      return;
-    }
-
-    const accountName = accountPendingDeletion.name;
-    const linkedCount = accountLinkedTransactionCount;
-
-    dispatch(transactionsDeletedByAccountId(accountPendingDeletion.id));
-    dispatch(accountDeleted(accountPendingDeletion.id));
-    setAccountPendingDeletion(null);
-    showFeedbackAfterTransition(
-      'Conta excluída',
-      linkedCount > 0
-        ? linkedCount === 1
-          ? `A conta “${accountName}” e 1 lançamento vinculado foram excluídos.`
-          : `A conta “${accountName}” e ${linkedCount} lançamentos vinculados foram excluídos.`
-        : `A conta “${accountName}” foi excluída.`,
-    );
-  };
-
-  const saveCategory = (category: Category) => {
-    const normalizedName = category.name.trim().toLocaleLowerCase('pt-BR');
-    const duplicate = categories.some(
-      (item) =>
-        item.isActive &&
-        item.id !== category.id &&
-        item.name.trim().toLocaleLowerCase('pt-BR') === normalizedName,
-    );
-
-    if (duplicate) {
-      showFeedback(
-        'Categoria já existente',
-        'Já existe uma categoria ativa com esse nome.',
-        'Corrigir',
-      );
-      return;
-    }
-
-    if (editingCategory && category.type !== 'both') {
-      const incompatibleCount = transactions.filter(
-        (transaction) =>
-          transaction.categoryId === category.id && transaction.type !== category.type,
-      ).length;
-
-      if (incompatibleCount > 0) {
-        showFeedback(
-          'Tipo incompatível',
-          `Existem ${incompatibleCount} lançamento${incompatibleCount === 1 ? '' : 's'} vinculado${incompatibleCount === 1 ? '' : 's'} a outro tipo. Altere somente o nome ou mantenha o tipo atual.`,
-          'Corrigir',
-        );
-        return;
-      }
-    }
-
-    if (editingCategory) {
-      dispatch(categoryUpdated(category));
-    } else {
-      dispatch(categoryAdded(category));
-    }
-
-    const wasEditing = editingCategory !== null;
-    setCategoryEditorVisible(false);
-    setEditingCategory(null);
-    showFeedback(
-      wasEditing ? 'Categoria atualizada' : 'Categoria adicionada',
-      'A categoria já está disponível nos lançamentos compatíveis.',
-    );
-  };
-
-  const confirmDeleteCategory = () => {
-    if (!categoryPendingDeletion) {
-      return;
-    }
-
-    const fallbackCategory = categories.find(
-      (category) => category.id === FALLBACK_CATEGORY_ID && category.isActive,
-    );
-
-    if (!fallbackCategory) {
-      setCategoryPendingDeletion(null);
-      showFeedback(
-        'Categoria de segurança indisponível',
-        'A categoria Outros precisa estar ativa para realocar os lançamentos.',
-      );
-      return;
-    }
-
-    const categoryName = categoryPendingDeletion.name;
-    const linkedCount = categoryLinkedTransactionCount;
-
-    if (linkedCount > 0) {
-      dispatch(
-        transactionsCategoryReassigned({
-          fromCategoryId: categoryPendingDeletion.id,
-          toCategoryId: fallbackCategory.id,
-        }),
-      );
-    }
-
-    dispatch(categoryDeleted(categoryPendingDeletion.id));
-    setCategoryPendingDeletion(null);
-    showFeedbackAfterTransition(
-      'Categoria excluída',
-      linkedCount > 0
-        ? linkedCount === 1
-          ? `A categoria “${categoryName}” foi excluída e 1 lançamento foi movido para “${fallbackCategory.name}”.`
-          : `A categoria “${categoryName}” foi excluída e ${linkedCount} lançamentos foram movidos para “${fallbackCategory.name}”.`
-        : `A categoria “${categoryName}” foi excluída.`,
-    );
   };
 
   const saveNotificationSettings = async (enabled: boolean) => {
@@ -371,29 +228,70 @@ export function SettingsScreen() {
     );
   };
 
-  const confirmResetAllData = async () => {
-    const snapshot = createInitialSnapshot();
-
-    dispatch(accountsReplaced(snapshot.accounts));
-    dispatch(categoriesReplaced(snapshot.categories));
-    dispatch(transactionsReplaced(snapshot.transactions));
-    dispatch(settingsReplaced(snapshot.settings));
-    setFinancialDayInput(String(snapshot.settings.financialMonthStartDay));
-    setResetConfirmationVisible(false);
-    await Promise.all([
-      appDataRepository.save(snapshot),
-      securityService.clearPin(),
-      notificationService.clear(),
-    ]);
-
-    showFeedbackAfterTransition(
-      'Dados redefinidos',
-      'Os dados locais, o PIN e os lembretes foram apagados. Os cadastros padrão foram restaurados.',
-    );
+  const confirmDataAction = async (backupFirst = false) => {
+    if (!dataAction || dataBusyRef.current) return;
+    dataBusyRef.current = true;
+    setDataBusy(true);
+    let title = '';
+    let message = '';
+    try {
+      if (dataAction === 'backup') {
+        await saveLocalRecoveryBackup();
+        title = 'Cópia criada';
+        message = 'A cópia de recuperação foi gravada neste dispositivo. Ela não substitui um backup externo.';
+      } else if (dataAction === 'deleteBackup') {
+        await deleteLocalRecoveryBackup();
+        title = 'Cópia excluída';
+        message = 'Os dados atuais não foram alterados.';
+      } else {
+        const result = await replaceLocalData(dataAction, backupFirst);
+        title = dataAction === 'restore' ? 'Dados restaurados' : 'Dados redefinidos';
+        message = dataAction === 'transactions'
+          ? 'Os lançamentos, ajustes de saldo, registros de renda, dívidas, orçamentos e metas foram apagados. Contas, saldos iniciais, cartões, categorias e configurações foram preservados.'
+          : dataAction === 'factory'
+            ? 'Os cadastros e ajustes padrão foram restaurados. A cópia interna foi excluída.'
+            : 'A cópia substituiu os dados atuais. O método de bloqueio deste dispositivo foi preservado.';
+        if (dataAction === 'factory' && !clearAndroidBackupArtifacts()) message += ' A limpeza dos arquivos temporários não foi concluída.';
+        if (!cleanupStatementFiles(true)) message += ' A limpeza dos extratos temporários não foi concluída.';
+        if (result.warnings) message += ' A gravação foi concluída, mas a limpeza do PIN ou a atualização dos lembretes não foi concluída. Confira os ajustes.';
+      }
+    } catch {
+      title = 'Não foi possível concluir';
+      message = 'A operação não foi confirmada. Confira os dados atuais e a cópia de recuperação antes de tentar novamente.';
+    } finally {
+      await refreshBackup();
+      dataBusyRef.current = false;
+      setDataBusy(false);
+      setDataAction(null);
+      showFeedbackAfterTransition(title, message);
+    }
   };
+
+  const isReset = dataAction === 'transactions' || dataAction === 'factory';
+  const dataTitle = dataAction === 'transactions' ? 'Apagar lançamentos?'
+    : dataAction === 'factory' ? 'Apagar todos os dados e redefinir o aplicativo?'
+      : dataAction === 'restore' ? 'Restaurar cópia de recuperação?'
+        : dataAction === 'backup' ? 'Criar cópia de recuperação?' : 'Excluir cópia de recuperação?';
+  const dataMessage = dataAction === 'transactions'
+    ? 'Todos os lançamentos, ajustes de saldo, parcelas, recorrências, compras e pagamentos de cartão e registros de dívidas, renda, orçamentos e metas serão apagados. Os saldos iniciais das contas, cadastros e configurações serão mantidos.'
+    : dataAction === 'factory'
+      ? 'Lançamentos, cartões, compras, dívidas, renda, orçamentos, metas, contas personalizadas, categorias, PIN, ajustes e a cópia de recuperação interna serão apagados. Esta ação não pode ser desfeita.'
+      : dataAction === 'restore'
+        ? 'Os dados atuais serão substituídos pela cópia. O bloqueio atual será mantido. Esta ação não mescla os registros.'
+        : dataAction === 'backup'
+          ? 'A cópia contém informações financeiras e é gravada no armazenamento local do aplicativo, sem criptografia adicional. O aplicativo não envia a cópia pela internet. Substitui qualquer cópia anterior. Não protege contra desinstalação ou perda do aparelho.'
+          : 'A cópia será excluída definitivamente. Os dados atuais serão preservados.';
 
   const setTheme = (preference: ThemePreference) => {
     dispatch(themeChanged(preference));
+  };
+
+  const openPrivacyPolicy = async () => {
+    try {
+      await Linking.openURL(PRIVACY_POLICY_URL);
+    } catch {
+      showFeedback('Política de privacidade', 'Não foi possível abrir a página. Verifique a conexão ou tente novamente.');
+    }
   };
 
   const selectLockMode = (mode: AppLockMode) => {
@@ -408,13 +306,21 @@ export function SettingsScreen() {
 
   return (
     <>
-      <AppScreen>
-        <AppHeader
-          title="Ajustes"
-          subtitle="Personalize o ciclo, lembretes, segurança e cadastros."
-        />
+      <AppScreen key={page ?? 'menu'}>
+        {page === null ? <>
+          <AppHeader title="Ajustes" />
+          <ModuleMenu title="Classificação" items={financialMenu} onSelect={open} />
+          <ModuleMenu title="Aplicativo" items={preferencesMenu} onSelect={open} />
+          <ModuleMenu title="Dados e segurança" items={incomeRecords.length ? [...securityMenu, legacyIncomeMenu] : securityMenu} onSelect={open} />
+          <AppButton title="Política de privacidade" variant="secondary" onPress={() => void openPrivacyPolicy()} fullWidth />
+          <AppText variant="caption" color="muted">Abre a política no navegador. Requer conexão com a internet.</AppText>
+        </> : <>
+          <ModuleBack label="Voltar aos ajustes" onPress={close} />
+          <AppHeader title={[...financialMenu, ...preferencesMenu, ...securityMenu, legacyIncomeMenu].find(item => item.id === page)!.title} />
+        </>}
 
-        <SectionTitle title="Aparência" />
+        {page === 'appearance' && <>
+        <SectionTitle title="Tema de exibição" description="Escolha o tema usado em todas as telas do aplicativo." />
         <AppCard style={styles.sectionCard}>
           <View style={styles.chips}>
             {(['light', 'dark'] as ThemePreference[]).map((preference) => (
@@ -427,7 +333,9 @@ export function SettingsScreen() {
             ))}
           </View>
         </AppCard>
+        </>}
 
+        {page === 'cycle' && <>
         <SectionTitle
           title="Início do ciclo financeiro"
           description="Use um dia entre 1 e 28 para funcionar corretamente em todos os meses."
@@ -462,9 +370,11 @@ export function SettingsScreen() {
             fullWidth
           />
         </AppCard>
+        </>}
 
+        {page === 'reminders' && <>
         <SectionTitle
-          title="Lembretes"
+          title="Avisos de vencimento"
           description="Notificações locais para despesas pendentes próximas da data informada."
         />
         <AppCard style={styles.sectionCard}>
@@ -521,9 +431,11 @@ export function SettingsScreen() {
             São agendados até 64 lembretes futuros. Alterações nos lançamentos reprogramam os avisos automaticamente.
           </AppText>
         </AppCard>
+        </>}
 
+        {page === 'security' && <>
         <SectionTitle
-          title="Proteção do aplicativo"
+          title="Método de bloqueio"
           description="A biometria ou o PIN bloqueiam a interface; os dados financeiros continuam armazenados localmente."
         />
         <AppCard style={styles.sectionCard}>
@@ -553,142 +465,49 @@ export function SettingsScreen() {
             />
           ) : null}
         </AppCard>
+        </>}
 
-        <SectionTitle
-          title="Contas e saldos iniciais"
-          description="Ao excluir uma conta, todos os lançamentos vinculados também serão removidos após confirmação."
-        />
-        <AppCard style={styles.sectionCard}>
-          <AppButton
-            title="Adicionar conta"
-            variant="secondary"
-            onPress={() => {
-              setEditingAccount(null);
-              setAccountEditorVisible(true);
-            }}
-            fullWidth
-          />
-          <View style={styles.list}>
-            {accounts
-              .filter((account) => account.isActive)
-              .map((account) => (
-                <View key={account.id} style={styles.listRow}>
-                  <View style={styles.listContent}>
-                    <AppText style={styles.listLabel}>{account.name}</AppText>
-                    <AppText variant="caption" color="muted">
-                      Saldo inicial {formatCurrency(account.initialBalanceInCents)} em{' '}
-                      {isoDateToBr(account.initialBalanceDate)}
-                    </AppText>
-                  </View>
-                  <View style={styles.rowActions}>
-                    <AppButton
-                      title="Editar"
-                      variant="ghost"
-                      onPress={() => {
-                        setEditingAccount(account);
-                        setAccountEditorVisible(true);
-                      }}
-                    />
-                    <AppButton
-                      title="Excluir"
-                      variant="danger"
-                      onPress={() => setAccountPendingDeletion(account)}
-                    />
-                  </View>
-                </View>
-              ))}
-          </View>
-        </AppCard>
+        {page === 'income' && <>
+        <IncomeSection />
+        </>}
 
-        <SectionTitle
-          title="Categorias"
-          description="Categorias podem ser editadas. Ao excluir, os lançamentos vinculados são movidos para Outros."
-        />
-        <AppCard style={styles.sectionCard}>
-          <AppButton
-            title="Adicionar categoria"
-            variant="secondary"
-            onPress={() => {
-              setEditingCategory(null);
-              setCategoryEditorVisible(true);
-            }}
-            fullWidth
-          />
-          <View style={styles.list}>
-            {categories
-              .filter((category) => category.isActive)
-              .map((category) => (
-                <View key={category.id} style={styles.listRow}>
-                  <View style={styles.listContent}>
-                    <AppText style={styles.listLabel}>{category.name}</AppText>
-                    <AppText variant="caption" color="muted">
-                      {getCategoryTypeLabel(category)}
-                      {category.id === FALLBACK_CATEGORY_ID
-                        ? ' · categoria de segurança'
-                        : ''}
-                    </AppText>
-                  </View>
-                  <View style={styles.rowActions}>
-                    <AppButton
-                      title="Editar"
-                      variant="ghost"
-                      onPress={() => {
-                        setEditingCategory(category);
-                        setCategoryEditorVisible(true);
-                      }}
-                    />
-                    {category.id !== FALLBACK_CATEGORY_ID ? (
-                      <AppButton
-                        title="Excluir"
-                        variant="danger"
-                        onPress={() => setCategoryPendingDeletion(category)}
-                      />
-                    ) : null}
-                  </View>
-                </View>
-              ))}
-          </View>
-        </AppCard>
+        {page === 'categories' && <CategorySettingsSection />}
 
-        <SectionTitle title="Dados do aplicativo" />
+        {page === 'backup' && <>
+        <PortableBackupSection disabled={dataBusy} />
+        <DetailDisclosure title="Gerenciamento avançado de dados">
+        <SectionTitle title="Cópia de recuperação local" />
         <AppCard style={styles.sectionCard}>
           <AppText color="muted" style={styles.explanation}>
-            Esta ação apaga lançamentos, ajustes, PIN e lembretes locais, restaurando os cadastros padrão.
+            {backupReadFailed ? 'Cópia de recuperação inválida ou indisponível.' : backupDate
+              ? `Última cópia local: ${new Date(backupDate).toLocaleString('pt-BR')}`
+              : 'Nenhuma cópia de recuperação local.'}
           </AppText>
-          <AppButton
-            title="Apagar todos os dados"
-            variant="danger"
-            onPress={() => setResetConfirmationVisible(true)}
-            fullWidth
-          />
+          <AppText color="muted" style={styles.explanation}>
+            A cópia fica no dispositivo e não protege contra desinstalação ou perda do aparelho.
+          </AppText>
+          <View style={styles.dataActions}>
+            <AppButton title="Criar cópia de recuperação" variant="secondary" disabled={dataBusy}
+              onPress={() => setDataAction('backup')} fullWidth />
+            <AppButton title="Restaurar cópia de recuperação" variant="secondary" disabled={dataBusy || !backupDate || backupReadFailed}
+              onPress={() => setDataAction('restore')} fullWidth />
+          </View>
         </AppCard>
+        <SectionTitle title="Limpeza e exclusão" description="Operações definitivas. Verifique seu backup antes de continuar." />
+        <AppCard style={styles.sectionCard}>
+          <View style={styles.dataActions}>
+            <AppButton title="Excluir cópia de recuperação" variant="danger" disabled={dataBusy || (!backupDate && !backupReadFailed)}
+              onPress={() => setDataAction('deleteBackup')} fullWidth />
+            <AppButton title="Apagar somente lançamentos" variant="danger" disabled={dataBusy}
+              onPress={() => setDataAction('transactions')} fullWidth />
+            <AppButton title="Apagar todos os dados e redefinir" variant="danger" disabled={dataBusy}
+              onPress={() => setDataAction('factory')} fullWidth />
+          </View>
+        </AppCard>
+        </DetailDisclosure>
+        </>}
+
       </AppScreen>
-
-      <AccountFormModal
-        visible={accountEditorVisible}
-        account={editingAccount}
-        onRequestClose={() => {
-          setAccountEditorVisible(false);
-          setEditingAccount(null);
-        }}
-        onSave={saveAccount}
-        onValidationError={(title, message) =>
-          showFeedback(title, message, 'Corrigir')
-        }
-      />
-
-      <CategoryFormModal
-        visible={categoryEditorVisible}
-        category={editingCategory}
-        onRequestClose={() => {
-          setCategoryEditorVisible(false);
-          setEditingCategory(null);
-        }}
-        onSave={saveCategory}
-        onValidationError={(title, message) =>
-          showFeedback(title, message, 'Corrigir')
-        }
-      />
 
       <PinSetupModal
         visible={pinSetupVisible}
@@ -700,73 +519,24 @@ export function SettingsScreen() {
       />
 
       <AppDialog
-        visible={accountPendingDeletion !== null}
-        title="Excluir conta?"
-        message={
-          accountPendingDeletion
-            ? accountLinkedTransactionCount > 0
-              ? `A conta “${accountPendingDeletion.name}” e ${accountLinkedTransactionCount} lançamento${accountLinkedTransactionCount === 1 ? '' : 's'} vinculado${accountLinkedTransactionCount === 1 ? '' : 's'} serão excluídos, incluindo parcelas e recorrências já geradas. Esta ação não pode ser desfeita.`
-              : `A conta “${accountPendingDeletion.name}” será excluída. Esta ação não pode ser desfeita.`
-            : undefined
-        }
-        onRequestClose={() => setAccountPendingDeletion(null)}
+        visible={dataAction !== null}
+        title={dataBusy ? 'Processando…' : dataTitle}
+        message={dataBusy ? 'Aguarde a conclusão da gravação local.' : dataMessage}
+        onRequestClose={() => { if (!dataBusyRef.current) setDataAction(null); }}
         actions={[
+          ...(dataAction === 'transactions' ? [{
+            title: 'Criar/substituir cópia e apagar',
+            variant: 'secondary' as const,
+            disabled: dataBusy,
+            onPress: () => void confirmDataAction(true),
+          }] : []),
           {
-            title: 'Excluir conta e dados',
-            variant: 'danger',
-            onPress: confirmDeleteAccount,
+            title: dataAction === 'factory' ? 'Restaurar e apagar cópia' : isReset ? 'Apagar sem criar nova cópia' : dataAction === 'restore' ? 'Substituir dados atuais' : dataAction === 'backup' ? 'Criar/substituir cópia' : 'Excluir cópia',
+            variant: dataAction === 'backup' ? 'primary' : 'danger',
+            disabled: dataBusy,
+            onPress: () => void confirmDataAction(),
           },
-          {
-            title: 'Cancelar',
-            variant: 'ghost',
-            onPress: () => setAccountPendingDeletion(null),
-          },
-        ]}
-      />
-
-      <AppDialog
-        visible={categoryPendingDeletion !== null}
-        title="Excluir categoria?"
-        message={
-          categoryPendingDeletion
-            ? categoryLinkedTransactionCount > 0
-              ? categoryLinkedTransactionCount === 1
-              ? `A categoria “${categoryPendingDeletion.name}” será excluída. 1 lançamento vinculado será movido para Outros.`
-              : `A categoria “${categoryPendingDeletion.name}” será excluída. ${categoryLinkedTransactionCount} lançamentos vinculados serão movidos para Outros.`
-              : `A categoria “${categoryPendingDeletion.name}” será excluída. Esta ação não pode ser desfeita.`
-            : undefined
-        }
-        onRequestClose={() => setCategoryPendingDeletion(null)}
-        actions={[
-          {
-            title: 'Excluir categoria',
-            variant: 'danger',
-            onPress: confirmDeleteCategory,
-          },
-          {
-            title: 'Cancelar',
-            variant: 'ghost',
-            onPress: () => setCategoryPendingDeletion(null),
-          },
-        ]}
-      />
-
-      <AppDialog
-        visible={resetConfirmationVisible}
-        title="Apagar todos os dados?"
-        message="Lançamentos, contas personalizadas, categorias, PIN, notificações e ajustes serão redefinidos. Esta ação não pode ser desfeita."
-        onRequestClose={() => setResetConfirmationVisible(false)}
-        actions={[
-          {
-            title: 'Apagar definitivamente',
-            variant: 'danger',
-            onPress: () => void confirmResetAllData(),
-          },
-          {
-            title: 'Cancelar',
-            variant: 'ghost',
-            onPress: () => setResetConfirmationVisible(false),
-          },
+          { title: 'Cancelar', variant: 'ghost', disabled: dataBusy, onPress: () => { if (!dataBusyRef.current) setDataAction(null); } },
         ]}
       />
 
@@ -787,6 +557,9 @@ export function SettingsScreen() {
 }
 
 const styles = StyleSheet.create({
+  dataActions: {
+    gap: 10,
+  },
   chips: {
     flexDirection: 'row',
     flexWrap: 'wrap',
@@ -798,6 +571,7 @@ const styles = StyleSheet.create({
   },
   list: {
     marginTop: 16,
+    gap: 10,
   },
   listContent: {
     flex: 1,

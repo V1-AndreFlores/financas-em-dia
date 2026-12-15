@@ -1,172 +1,33 @@
 # Finanças em Dia
 
-Versão atual: **1.1.6**
+Versão declarada: **1.1.6**. Linha de desenvolvimento: UX10M4 (simplificação de dívidas, contas e categorias; candidata à validação técnica local). UX10M3 tecnicamente aprovada no ambiente do desenvolvedor (344/344 testes e 258 arquivos). A validação manual integrada restante será priorizada no Android, conforme alinhamento de 14/12/2026. Não publicar antes de concluir a validação Android, os ajustes decorrentes e a verificação de atualização e recuperação dos dados.
 
-Aplicativo mobile e web, offline-first, para controle financeiro pessoal. Construído com React Native, Expo e TypeScript.
+Aplicativo mobile e Web, offline-first, para controle financeiro pessoal, em português do Brasil. React Native, Expo SDK 57 e TypeScript, Redux Toolkit, React Navigation, AsyncStorage na Web e SQLite no ambiente nativo.
 
-## Tecnologias
+## Desenvolvimento
 
-- Expo SDK 57
-- React Native 0.86
-- React 19
-- TypeScript 6
-- Redux Toolkit e React Redux
-- React Navigation
-- AsyncStorage na Web
-- SQLite no Android e iOS
-- Expo Notifications para lembretes locais
-- Expo Local Authentication para biometria
-- Expo Secure Store e Expo Crypto para proteção do PIN
+Na raiz do projeto, com Node.js compatível com o Expo e as dependências do `package-lock.json` instaladas:
 
-## Executar o projeto
-
-```bash
-npm install
-npx expo start -c
-```
-
-Atalhos:
-
-```bash
-npm run android
-npm run ios
-npm run web
+```powershell
+npm ci
 npm run typecheck
+node --test tests/*.test.cjs
+npm run web
 ```
+
+Atalhos: `npm run android`, `npm run ios`, `npm run start:clear`. Validar em base de dados fictícia; não executar operações destrutivas ou publicar sem autorização.
 
 ## Funcionalidades
 
-- Resumo financeiro por ciclo configurável.
-- Receitas, despesas e resultado do ciclo consideram lançamentos efetivados e pendentes, oferecendo uma visão financeira projetada.
-- Valores pendentes são separados em **A receber** e **A pagar**, evitando a soma ambígua de créditos e débitos.
-- O saldo consolidado continua representando somente saldos iniciais e movimentações efetivadas.
-- A **Previsão do saldo** parte do saldo consolidado e acrescenta receitas pendentes e subtrai despesas pendentes com data até o fim do ciclo selecionado, inclusive pendências de ciclos anteriores.
-- Navegação compartilhada entre ciclos anteriores e futuros.
-- Cadastro de receitas e despesas únicas.
-- Lançamentos recorrentes com frequência semanal, quinzenal, mensal ou anual.
-- Recorrências com quantidade definida ou sem término, com geração progressiva ao consultar ciclos futuros.
-- Cada ocorrência recorrente é independente e pode ter valor, data, situação, categoria, conta e observação editados.
-- Compras parceladas com geração automática das parcelas restantes.
-- Possibilidade de iniciar um parcelamento em qualquer parcela, por exemplo, da parcela 3/10 até 10/10.
-- Edição e exclusão individual de lançamentos.
-- Filtros avançados por ciclo, período personalizado, tipo, situação, categoria, conta e faixa de valor.
-- Cadastro, edição e exclusão de contas com saldo inicial e data de referência.
-- Exclusão em cascata dos lançamentos vinculados à conta, mediante confirmação.
-- Cadastro, edição e exclusão de categorias; lançamentos de categorias removidas são realocados para Outros.
-- Saldo consolidado calculado até o final do ciclo selecionado.
-- Previsão do saldo ao final do ciclo, considerando todas as pendências acumuladas até a data final selecionada.
-- Lembretes locais para despesas pendentes.
-- Bloqueio por biometria ou PIN.
-- Tema claro como padrão e tema escuro persistente até nova alteração do usuário.
-- Campos de data com máscara automática `dd/MM/aaaa` e validação de datas reais.
-- Tela de splash com duração mínima de 3 segundos e três pontos animados.
-- Modais próprios e consistentes com a identidade visual do aplicativo.
-- Formulários e modais ajustam a rolagem automaticamente para manter o campo ativo visível acima do teclado.
-- Seleção de categoria estabilizada no cadastro de lançamentos, inclusive após salvar uma movimentação.
+Visão financeira por ciclo, lançamentos únicos/recorrentes/parcelados, contas e transferências, categorias e subcategorias opcionais, cartões por fatura ou por compra, dívidas, receitas líquidas únicas ou recorrentes, histórico de receitas detalhadas anteriores, planejamento, relatórios e PDF, orçamentos e metas, simulador habitacional, backup e restauração, temas claro/escuro e bloqueio por PIN/biometria conforme plataforma. Consultar os documentos abaixo para regras, restrições e estado de validação.
 
+## Documentação
 
-## Previsão do saldo
+| Documento | Finalidade |
+| --- | --- |
+| [Referência técnica](docs/REFERENCIA_PROJETO.md) | Arquitetura, regras, stack e diretrizes de manutenção. |
+| [Evolução funcional](docs/EVOLUCAO_FUNCIONAL.md) | Histórico de etapas 01–09B e UX10; decisões e limitações. |
+| [Simulador habitacional](docs/SIMULADOR_HABITACIONAL.md) | Etapas 09C, premissas, fontes e validações do simulador. |
+| [Validação](docs/VALIDACAO.md) | Resultados, roteiro e pendências de release. |
 
-Na tela **Início**, o card **Saldo consolidado ao final do ciclo** apresenta também uma previsão discreta do saldo.
-
-A regra é:
-
-```text
-Previsão do saldo = Saldo consolidado
-                  + Receitas pendentes até o fim do ciclo
-                  - Despesas pendentes até o fim do ciclo
-```
-
-A previsão considera lançamentos pendentes cuja data seja menor ou igual ao final do ciclo selecionado, inclusive pendências originadas em ciclos anteriores. Lançamentos posteriores ao fim do ciclo ficam de fora. O saldo consolidado permanece inalterado e continua usando somente movimentações efetivadas.
-
-Quando a previsão é negativa, o valor é exibido em vermelho, mantendo tamanho de legenda para sinalizar risco sem competir visualmente com o saldo consolidado.
-
-## Datas
-
-Os campos de data aceitam somente números e inserem as barras automaticamente durante a digitação.
-
-Exemplo:
-
-```text
-20072026 → 20/07/2026
-```
-
-A validação rejeita datas incompletas ou inexistentes, como `31/02/2026`. Internamente, as datas continuam persistidas no formato ISO `yyyy-MM-dd`.
-
-## Aparência
-
-O aplicativo possui somente as opções **Claro** e **Escuro**:
-
-- Claro é o padrão para instalações novas.
-- A escolha é persistida localmente.
-- Dados antigos configurados como “Sistema” são migrados automaticamente para Claro.
-
-## Recorrências
-
-Ao criar um lançamento recorrente, o usuário escolhe entre:
-
-- **Quantidade definida:** gera de 2 a 60 ocorrências.
-- **Sem limite:** cria inicialmente 12 ocorrências e amplia a série automaticamente quando ciclos futuros são consultados.
-
-A primeira ocorrência usa a situação escolhida; as futuras são criadas como pendentes. Cada cobrança permanece independente e pode ter valor, data, categoria, conta, situação e observação editados separadamente. Isso atende contas contínuas e variáveis, como energia elétrica, aluguel, água e condomínio.
-
-## Parcelamentos
-
-O campo **Valor de cada parcela** representa o valor mensal. O usuário informa o total e a parcela em que deseja começar.
-
-Exemplo:
-
-```text
-Total: 10 parcelas
-Começar na parcela: 3
-```
-
-O aplicativo cria as parcelas 3/10, 4/10, ... até 10/10.
-
-## Navegação entre ciclos
-
-As telas **Início**, **Lançamentos** e **Relatórios** possuem um seletor de ciclo. As setas permitem consultar períodos anteriores ou futuros sem alterar o dia inicial configurado em Ajustes. Tocar no período retorna ao ciclo atual.
-
-## Notificações
-
-- Disponíveis no Android e iOS.
-- Usam notificações locais, sem servidor ou conta de usuário.
-- São programadas para despesas pendentes futuras.
-- O usuário escolhe a antecedência e o horário.
-- São mantidos até 64 lembretes futuros.
-- Alterações nos lançamentos reprogramam os avisos automaticamente.
-
-Após incluir ou alterar plugins nativos, gere um novo APK/AAB:
-
-```bash
-eas build -p android --profile preview
-```
-
-## Segurança
-
-- Biometria usa o mecanismo nativo do Android/iOS.
-- PIN possui de 4 a 6 números.
-- No Android/iOS, o hash do PIN fica no Secure Store do sistema.
-- Na Web, o PIN usa o armazenamento local do navegador e não oferece o mesmo nível de proteção nativa.
-- O bloqueio protege a interface do aplicativo; o snapshot financeiro não é criptografado integralmente nesta versão.
-
-## Persistência
-
-A aplicação usa uma interface de repositório única:
-
-- Web: `AsyncStorageAppDataRepository`
-- Android/iOS: `SQLiteAppDataRepository`
-
-O snapshot persistido usa a versão 3. Dados anteriores são normalizados durante a inicialização.
-
-
-## Exclusão de contas e categorias
-
-- A exclusão de uma conta exige confirmação e remove todos os lançamentos vinculados, incluindo ocorrências recorrentes e parcelas já geradas.
-- Todas as categorias ativas podem ser editadas.
-- Ao excluir uma categoria, os lançamentos existentes são preservados e realocados para a categoria de segurança **Outros**.
-- A categoria **Outros** pode ser renomeada, mas não pode ser excluída nem deixar de aceitar receitas e despesas.
-
-## Teclado e formulários
-
-As telas roláveis e os formulários em modal usam ajuste de teclado e rolagem para o campo focado. O espaço inferior é ampliado enquanto o teclado está aberto para evitar que campos e botões fiquem encobertos no Android e no iOS.
+Manter esses documentos por assunto, sem criar um novo Markdown por entrega. Atualizar o manifesto com `npm run manifest` depois de finalizar cada etapa. O manifesto exclui dependências, artefatos de build, arquivos `.patch` e listas auxiliares na raiz no padrão `UX10<letra>[número]-caminhos-esperados.txt`, sem excluir outros arquivos `.txt`. Registra os hashes do projeto.

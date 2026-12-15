@@ -1,4 +1,4 @@
-import type { PropsWithChildren } from 'react';
+import type { PropsWithChildren, ReactNode } from 'react';
 import {
   KeyboardAvoidingView,
   Platform,
@@ -14,6 +14,7 @@ import { useAppTheme } from '../theme/AppThemeProvider';
 
 interface AppScreenProps extends PropsWithChildren {
   scrollable?: boolean;
+  footer?: ReactNode;
   contentContainerStyle?: ViewStyle;
   scrollViewProps?: Omit<ScrollViewProps, 'contentContainerStyle'>;
 }
@@ -23,6 +24,7 @@ export function AppScreen({
   scrollable = true,
   contentContainerStyle,
   scrollViewProps,
+  footer,
 }: AppScreenProps) {
   const { theme } = useAppTheme();
 
@@ -37,7 +39,7 @@ export function AppScreen({
 
   return (
     <SafeAreaView
-      edges={['top']}
+      edges={['top', 'left', 'right']}
       style={[styles.safeArea, { backgroundColor: theme.colors.background }]}
     >
       <KeyboardAvoidingView
@@ -61,6 +63,7 @@ export function AppScreen({
         ) : (
           <View style={contentStyle}>{children}</View>
         )}
+        {footer != null && <View style={{paddingHorizontal: theme.spacing.md, paddingVertical: 8, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: theme.colors.border, backgroundColor: theme.colors.surface}}>{footer}</View>}
       </KeyboardAvoidingView>
     </SafeAreaView>
   );

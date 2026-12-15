@@ -1,0 +1,217 @@
+diff --git a/src/domain/services/accountManagement.ts b/src/domain/services/accountManagement.ts
+index 336fc57..ed55e73 100644
+--- a/src/domain/services/accountManagement.ts
++++ b/src/domain/services/accountManagement.ts
+@@ -3,7 +3,7 @@ import type { FinancialTransaction } from '../entities/Transaction';
+ import { parseIsoDate } from '../../shared/utils/date';
+ 
+ export function supportsOverdraft(type: Account['type']): boolean {
+-  return type === 'checking' || type === 'digital';
++  return type === 'checking' || type === 'digital' || type === 'cash' || type === 'savings';
+ }
+ 
+ export function planAccountSave(accounts: Account[], transactions: FinancialTransaction[], draft: Account): Account[] {
+diff --git a/src/infrastructure/seed/createInitialSnapshot.ts b/src/infrastructure/seed/createInitialSnapshot.ts
+index 901c507..f5f04ad 100644
+--- a/src/infrastructure/seed/createInitialSnapshot.ts
++++ b/src/infrastructure/seed/createInitialSnapshot.ts
+@@ -18,17 +18,6 @@ export function createInitialSnapshot(): AppSnapshot {
+         createdAt,
+         updatedAt: createdAt,
+       },
+-      {
+-        id: 'account-cash',
+-        name: 'Dinheiro',
+-        type: 'cash',
+-        initialBalanceInCents: 0,
+-        initialBalanceDate: '2026-01-01',
+-        isDefault: true,
+-        isActive: true,
+-        createdAt,
+-        updatedAt: createdAt,
+-      },
+     ],
+     categories: defaultCategories(),
+     transactions: [],
+diff --git a/src/infrastructure/seed/normalizeAppSnapshot.ts b/src/infrastructure/seed/normalizeAppSnapshot.ts
+index 7e32ac1..271b3ec 100644
+--- a/src/infrastructure/seed/normalizeAppSnapshot.ts
++++ b/src/infrastructure/seed/normalizeAppSnapshot.ts
+@@ -8,6 +8,7 @@ import { validateDebtPaymentAccounts } from '../../domain/services/debtPayments'
+ import { validateDebts } from '../../domain/services/debtManagement';
+ import { validateIncomeRecords } from '../../domain/services/incomeManagement';
+ import type { Account } from '../../domain/entities/Account';
++import { supportsOverdraft } from '../../domain/services/accountManagement';
+ import { validateCreditCardPayments } from '../../domain/services/creditCardPayments';
+ import { calculateCardInvoices, validateCreditCardPurchases } from '../../domain/services/creditCardPurchases';
+ import { validateCreditCards } from '../../domain/services/creditCardManagement';
+@@ -89,17 +90,13 @@ function normalizeAccounts(value: unknown, defaults: Account[]): Account[] {
+           ? account.createdAt
+           : new Date().toISOString();
+ 
++      const type = account.type === 'checking' || account.type === 'digital' ||
++        account.type === 'cash' || account.type === 'savings' || account.type === 'benefit'
++        ? account.type : 'digital';
+       return {
+         id: typeof account.id === 'string' ? account.id : `account-${createdAt}`,
+         name: typeof account.name === 'string' ? account.name : 'Conta',
+-        type:
+-          account.type === 'checking' ||
+-          account.type === 'digital' ||
+-          account.type === 'cash' ||
+-          account.type === 'savings' ||
+-          account.type === 'benefit'
+-            ? account.type
+-            : 'digital',
++        type,
+         initialBalanceInCents:
+           typeof account.initialBalanceInCents === 'number'
+             ? Math.round(account.initialBalanceInCents)
+@@ -110,7 +107,7 @@ function normalizeAccounts(value: unknown, defaults: Account[]): Account[] {
+             : createdAt.slice(0, 10) || todayIsoDate(),
+         ...(typeof account.overdraftLimitInCents === 'number' &&
+           Number.isSafeInteger(account.overdraftLimitInCents) && account.overdraftLimitInCents > 0 &&
+-          (account.type === 'checking' || account.type === 'digital')
++          supportsOverdraft(type)
+           ? { overdraftLimitInCents: account.overdraftLimitInCents } : {}),
+         ...(account.balanceAdjustments !== undefined ? { balanceAdjustments: validateBalanceAdjustments(account.balanceAdjustments, typeof account.initialBalanceDate === 'string' ? account.initialBalanceDate : createdAt.slice(0, 10)) } : {}),
+         isDefault: account.isDefault === true,
+diff --git a/tests/account-balances.test.cjs b/tests/account-balances.test.cjs
+index d9a233e..49e8723 100644
+--- a/tests/account-balances.test.cjs
++++ b/tests/account-balances.test.cjs
+@@ -17,7 +17,7 @@ const snapshot = createInitialSnapshot();
+ const clone = value => JSON.parse(JSON.stringify(value));
+ const bank = { ...snapshot.accounts[0], initialBalanceDate: '2026-06-01', initialBalanceInCents: 10000, overdraftLimitInCents: 50000 };
+ const benefit = { ...bank, id: 'benefit', type: 'benefit', overdraftLimitInCents: undefined, initialBalanceInCents: 20000 };
+-const cash = { ...snapshot.accounts[1], initialBalanceDate: '2026-06-01', initialBalanceInCents: 1000 };
++const cash = { ...snapshot.accounts[0], id: 'account-cash', name: 'Dinheiro', type: 'cash', initialBalanceDate: '2026-06-01', initialBalanceInCents: 1000 };
+ const entry = (changes = {}) => createSingleTransaction({ type: 'expense', description: 'Teste', amountInCents: 1000,
+   date: '2026-06-02', categoryId: 'category-home', accountId: bank.id, status: 'paid', ...changes });
+ 
+diff --git a/tests/credit-card-payments.test.cjs b/tests/credit-card-payments.test.cjs
+index 479f79a..48c8380 100644
+--- a/tests/credit-card-payments.test.cjs
++++ b/tests/credit-card-payments.test.cjs
+@@ -16,7 +16,7 @@ const { normalizeAppSnapshot } = require('../src/infrastructure/seed/normalizeAp
+ const now = '2026-02-01T12:00:00Z';
+ const today = '2026-02-01';
+ const base = createInitialSnapshot();
+-const accounts = base.accounts.map(a => ({...a, initialBalanceInCents: 100000}));
++const accounts = [base.accounts[0], {...base.accounts[0],id:'account-cash',name:'Dinheiro',type:'cash'}].map(a => ({...a, initialBalanceInCents: 100000}));
+ const card = {id:'card',name:'Principal',limitInCents:50000,closingDay:20,dueDay:5,isActive:true,createdAt:now,updatedAt:now};
+ const purchase = {id:'purchase',cardId:card.id,categoryId:'category-food',description:'Compra',amountInCents:10001,purchaseDate:'2026-01-19',installments:3,createdAt:now,updatedAt:now};
+ const invoices = calculateCardInvoices([card],[purchase]);
+diff --git a/tests/integrated-financial-modules.test.cjs b/tests/integrated-financial-modules.test.cjs
+index d6f613d..0e694f4 100644
+--- a/tests/integrated-financial-modules.test.cjs
++++ b/tests/integrated-financial-modules.test.cjs
+@@ -31,7 +31,7 @@ function fixture(){
+   const income={id:'salary',source:'Empresa',month:'2026-12',grossInCents:100000,deductions:{inss:10000,irrf:5000,payroll:20000,other:0},receipts:[receipt('net','salary',65000,bank.id),receipt('food','benefit',10000,benefit.id)],createdAt:timestamp,updatedAt:timestamp};
+   const budgets=[{id:'food-budget',categoryId:'category-food',cycleStart:period.start,limitInCents:15000},{id:'other-budget',categoryId:'category-other',cycleStart:period.start,limitInCents:12000}];
+   const goals=[{id:'home-goal',name:'Casa',kind:'home',startDate:period.start,deadline:null,targetInCents:100000,monthlyInCents:10000,contributions:[{id:'deposit',kind:'deposit',amountInCents:20000,date:'2026-12-10'}]}];
+-  return normalizeAppSnapshot({...base,accounts:[bank,base.accounts[1],benefit],transactions:[manual],creditCards:[card],creditCardPurchases:[purchase],creditCardPayments:[payment],debts:[debt],incomeRecords:[income],budgets,goals});
++  return normalizeAppSnapshot({...base,accounts:[bank,{...base.accounts[0],id:'account-cash',name:'Dinheiro',type:'cash'},benefit],transactions:[manual],creditCards:[card],creditCardPurchases:[purchase],creditCardPayments:[payment],debts:[debt],incomeRecords:[income],budgets,goals});
+ }
+ test('integração: caixa, cartões, dívidas, salários, benefícios, orçamento, metas, painel, planejamento e PDF conciliam sem duplicidade',()=>{
+   const snapshot=fixture(),before=clone(snapshot);
+diff --git a/tests/transaction-editing.test.cjs b/tests/transaction-editing.test.cjs
+index 3c4ddf4..849bd4d 100644
+--- a/tests/transaction-editing.test.cjs
++++ b/tests/transaction-editing.test.cjs
+@@ -16,6 +16,7 @@ const { createInitialSnapshot } = require('../src/infrastructure/seed/createInit
+ const { createRecoveryBackup } = require('../src/domain/services/dataMaintenance');
+ const { validateRecoveryBackup } = require('../src/infrastructure/seed/validateRecoveryBackup');
+ const snapshot = createInitialSnapshot();
++snapshot.accounts.push({ ...snapshot.accounts[0], id: 'account-cash', name: 'Dinheiro', type: 'cash' });
+ const input = { type: 'expense', description: 'Teste', amountInCents: 12345, date: '2026-01-31',
+   categoryId: 'category-home', accountId: 'account-main', status: 'paid' };
+ const clone = (value) => JSON.parse(JSON.stringify(value));
+diff --git a/tests/transfer-management.test.cjs b/tests/transfer-management.test.cjs
+index 0e02cf9..72b70c9 100644
+--- a/tests/transfer-management.test.cjs
++++ b/tests/transfer-management.test.cjs
+@@ -21,7 +21,7 @@ const snapshot = createInitialSnapshot();
+ const date = todayIsoDate();
+ const accounts = [
+   { ...snapshot.accounts[0], id: 'source', type: 'checking', initialBalanceDate: date, initialBalanceInCents: 100000 },
+-  { ...snapshot.accounts[1], id: 'destination', type: 'cash', initialBalanceDate: date, initialBalanceInCents: 25000 },
++  { ...snapshot.accounts[0], id: 'destination', type: 'cash', initialBalanceDate: date, initialBalanceInCents: 25000 },
+ ];
+ const draft = { sourceId: 'source', destinationId: 'destination', date, amountInCents: 30000, status: 'paid', description: 'Transferência teste' };
+ const clone = value => JSON.parse(JSON.stringify(value));
+diff --git a/tests/ux-account-card.test.cjs b/tests/ux-account-card.test.cjs
+index a8030e4..fdac032 100644
+--- a/tests/ux-account-card.test.cjs
++++ b/tests/ux-account-card.test.cjs
+@@ -156,3 +156,70 @@ test('UX10M12: listagem de contas separa benefícios legados, mantém inativas a
+   assert.equal(accountFormType(null),'digital');
+   assert.equal(accountFormType(accounts[2]),'benefit');
+ });
++
++test('UX10M16: instalação nova mantém somente a conta principal, selecionada no primeiro lançamento', () => {
++  const { createInitialSnapshot } = require('../src/infrastructure/seed/createInitialSnapshot');
++  const { normalizeAppSnapshot } = require('../src/infrastructure/seed/normalizeAppSnapshot');
++  const { suggestEntryAccount } = require('../src/presentation/models/transactionList');
++  const snapshot = createInitialSnapshot();
++  assert.equal(snapshot.accounts.length, 1);
++  const [main] = snapshot.accounts;
++  assert.equal(main.id, 'account-main');
++  assert.equal(main.name, 'Conta principal');
++  assert.equal(main.initialBalanceInCents, 0);
++  assert.equal(main.isActive, true);
++  assert.equal(main.isDefault, true);
++  assert.equal(suggestEntryAccount('', snapshot.accounts), main.id);
++  assert.deepEqual(normalizeAppSnapshot(null), snapshot);
++  assert.deepEqual(normalizeAppSnapshot({...snapshot, accounts: []}).accounts, []);
++});
++
++test('UX10M16: limite editável em todos os tipos comuns, persistido e recuperado sem mudar tipo ou saldo', () => {
++  const { createInitialSnapshot } = require('../src/infrastructure/seed/createInitialSnapshot');
++  const { normalizeAppSnapshot } = require('../src/infrastructure/seed/normalizeAppSnapshot');
++  const { createRecoveryBackup } = require('../src/domain/services/dataMaintenance');
++  const { validateRecoveryBackup } = require('../src/infrastructure/seed/validateRecoveryBackup');
++  const { supportsOverdraft, planAccountSave } = require('../src/domain/services/accountManagement');
++  const { accountDetailsDraft } = require('../src/presentation/models/accountCardPresentation');
++  const snapshot = createInitialSnapshot();
++  for (const type of ['checking', 'digital', 'cash', 'savings']) {
++    const original = {...snapshot.accounts[0], type, initialBalanceInCents: -12000};
++    assert.equal(supportsOverdraft(type), true);
++    const edited = accountDetailsDraft(original, 'Editada', 50000, '2026-12-15T12:00:00Z');
++    const accounts = planAccountSave([original], [], edited);
++    assert.equal(edited.type, type);
++    assert.equal(edited.initialBalanceInCents, original.initialBalanceInCents);
++    assert.equal(edited.initialBalanceDate, original.initialBalanceDate);
++    const saved = {...snapshot, accounts};
++    assert.deepEqual(normalizeAppSnapshot(saved), saved);
++    assert.deepEqual(validateRecoveryBackup(createRecoveryBackup(saved)).snapshot, saved);
++    const [balance] = calculateAccountBalances(accounts, [], '2026-12-15');
++    assert.deepEqual(accountLimitDisplay(balance), {total:50000, used:12000, available:38000, percent:24, exceeded:0});
++    const cleared = accountDetailsDraft(edited, edited.name, 0, edited.updatedAt);
++    assert.equal(cleared.overdraftLimitInCents, undefined);
++    assert.deepEqual(planAccountSave(accounts, [], cleared), [cleared]);
++  }
++  const benefit = {...snapshot.accounts[0], type:'benefit'};
++  assert.equal(supportsOverdraft('benefit'), false);
++  assert.throws(() => planAccountSave([benefit], [], {...benefit, overdraftLimitInCents:100}));
++});
++
++test('UX10M16: atualização e backup preservam contas legadas com vínculos e nomes editados', async () => {
++  const { createInitialSnapshot } = require('../src/infrastructure/seed/createInitialSnapshot');
++  const { normalizeAppSnapshot } = require('../src/infrastructure/seed/normalizeAppSnapshot');
++  const { createRecoveryBackup, restoreRecoverySnapshot } = require('../src/domain/services/dataMaintenance');
++  const { validateRecoveryBackup } = require('../src/infrastructure/seed/validateRecoveryBackup');
++  const { encryptPortableBackup, decryptPortableBackup } = require('../src/infrastructure/backup/portableBackup.web');
++  const { createSingleTransaction } = require('../src/shared/utils/transactionSeries');
++  const seed = createInitialSnapshot();
++  const accounts = [{...seed.accounts[0], name:'Banco A'}, {...seed.accounts[0],id:'account-cash',name:'Banco B',type:'cash',initialBalanceInCents:-5000}];
++  const transactions = [createSingleTransaction({type:'expense',description:'Teste',amountInCents:100,date:'2026-12-15',accountId:'account-cash',categoryId:'category-home',status:'paid'})];
++  const legacy = {...seed,accounts,transactions};
++  const persisted = value => JSON.parse(JSON.stringify(value));
++  assert.deepEqual(persisted(normalizeAppSnapshot(legacy)), persisted(legacy));
++  assert.deepEqual(persisted(validateRecoveryBackup(createRecoveryBackup(legacy)).snapshot), persisted(legacy));
++  const updated = {...legacy,accounts:[accounts[0],{...accounts[1],overdraftLimitInCents:10000}]};
++  const encrypted = await encryptPortableBackup(createRecoveryBackup(updated));
++  const decoded = await decryptPortableBackup(encrypted.content,encrypted.recoveryKey);
++  assert.deepEqual(JSON.parse(JSON.stringify(restoreRecoverySnapshot(decoded,seed))),JSON.parse(JSON.stringify(updated)));
++});

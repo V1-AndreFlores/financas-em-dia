@@ -5,6 +5,7 @@ import {
   type PropsWithChildren,
 } from 'react';
 import {
+  AccessibilityInfo,
   Animated,
   Easing,
   KeyboardAvoidingView,
@@ -12,10 +13,12 @@ import {
   Platform,
   Pressable,
   StyleSheet,
+  View,
   useWindowDimensions,
   type ViewStyle,
 } from 'react-native';
 
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAppTheme } from '../theme/AppThemeProvider';
 
 export type AppModalPresentation = 'center' | 'bottom';
@@ -43,17 +46,26 @@ export function AppModal({
 }: AppModalProps) {
   const { theme } = useAppTheme();
   const { width } = useWindowDimensions();
+  const insets = useSafeAreaInsets();
   const progress = useRef(new Animated.Value(0)).current;
   const [isRendered, setIsRendered] = useState(visible);
+  const [reduceMotion,setReduceMotion] = useState(false);
+  useEffect(()=>{
+    let active = true;
+    void AccessibilityInfo.isReduceMotionEnabled().then(value=>{if(active)setReduceMotion(value);}).catch(()=>undefined);
+    const subscription = AccessibilityInfo.addEventListener('reduceMotionChanged',setReduceMotion);
+    return ()=>{active=false;subscription?.remove();};
+  },[]);
 
   useEffect(() => {
     progress.stopAnimation();
+    if (reduceMotion) { progress.setValue(visible ? 1 : 0); setIsRendered(visible); return; }
 
     if (visible) {
       setIsRendered(true);
       progress.setValue(0);
 
-      requestAnimationFrame(() => {
+      const frame = requestAnimationFrame(() => {
         Animated.timing(progress, {
           toValue: 1,
           duration: OPEN_DURATION,
@@ -62,7 +74,7 @@ export function AppModal({
         }).start();
       });
 
-      return;
+      return () => { cancelAnimationFrame(frame); progress.stopAnimation(); };
     }
 
     if (!isRendered) {
@@ -79,7 +91,8 @@ export function AppModal({
         setIsRendered(false);
       }
     });
-  }, [isRendered, progress, visible]);
+    return ()=>progress.stopAnimation();
+  }, [isRendered, progress, visible, reduceMotion]);
 
   if (!isRendered) {
     return null;
@@ -93,7 +106,7 @@ export function AppModal({
     inputRange: [0, 1],
     outputRange: presentation === 'bottom' ? [1, 1] : [0.96, 1],
   });
-  const availableWidth = Math.max(280, Math.min(width - 24, maxWidth));
+  const availableWidth = Math.max(1, Math.min(width - 24 - insets.left - insets.right, maxWidth));
 
   return (
     <Modal
@@ -119,8 +132,8 @@ export function AppModal({
       />
 
       <Pressable
-        accessibilityRole="button"
-        accessibilityLabel={dismissOnBackdropPress ? 'Fechar modal' : undefined}
+        accessible={false}
+        importantForAccessibility="no"
         disabled={!dismissOnBackdropPress}
         onPress={dismissOnBackdropPress ? onRequestClose : undefined}
         style={StyleSheet.absoluteFill}
@@ -139,17 +152,22 @@ export function AppModal({
       >
         <Animated.View
           accessibilityViewIsModal
+          pointerEvents="box-none"
           style={[
             styles.modalHost,
             presentation === 'bottom' ? styles.bottomHost : styles.centerHost,
             {
+              paddingTop: Math.max(12, insets.top),
+              paddingBottom: Math.max(12, insets.bottom),
+              paddingLeft: 12 + insets.left,
+              paddingRight: 12 + insets.right,
               opacity: progress,
               transform: [{ translateY }, { scale }],
             },
           ]}
         >
-          <Pressable
-            onPress={() => undefined}
+          <View
+            accessible={false}
             style={[
               styles.content,
               presentation === 'bottom'
@@ -165,7 +183,7 @@ export function AppModal({
             ]}
           >
             {children}
-          </Pressable>
+          </View>
         </Animated.View>
       </KeyboardAvoidingView>
     </Modal>

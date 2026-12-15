@@ -7,23 +7,15 @@ import {
 
 import { useAppSelector } from '../../application/store/hooks';
 import { darkColors, lightColors } from './colors';
+import { designTokens, visualPalettes } from './designTokens';
 
 export type ResolvedThemeMode = 'light' | 'dark';
 
 export interface AppTheme {
   colors: typeof lightColors | typeof darkColors;
-  spacing: {
-    xs: number;
-    sm: number;
-    md: number;
-    lg: number;
-    xl: number;
-  };
-  radius: {
-    sm: number;
-    md: number;
-    lg: number;
-  };
+  spacing: typeof designTokens.spacing;
+  radius: typeof designTokens.radius;
+  visual: (typeof visualPalettes)[ResolvedThemeMode];
 }
 
 interface AppThemeContextValue {
@@ -42,18 +34,9 @@ export function AppThemeProvider({ children }: PropsWithChildren) {
       resolvedMode,
       theme: {
         colors: resolvedMode === 'dark' ? darkColors : lightColors,
-        spacing: {
-          xs: 4,
-          sm: 8,
-          md: 16,
-          lg: 24,
-          xl: 32,
-        },
-        radius: {
-          sm: 8,
-          md: 14,
-          lg: 20,
-        },
+        spacing: designTokens.spacing,
+        radius: designTokens.radius,
+        visual: visualPalettes[resolvedMode],
       },
     }),
     [resolvedMode],

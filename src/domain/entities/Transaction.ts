@@ -9,6 +9,18 @@ export interface TransactionSeriesMetadata {
   total: number;
 }
 
+/** Modelo independente de ocorrências que podem ser editadas isoladamente. */
+export interface RecurrenceTemplate {
+  anchorOccurrence: number;
+  date: string;
+  type: TransactionType;
+  description: string;
+  amountInCents: number;
+  categoryId: string;
+  accountId: string;
+  notes?: string;
+}
+
 export interface RecurringTransactionMetadata {
   groupId: string;
   current: number;
@@ -17,10 +29,13 @@ export interface RecurringTransactionMetadata {
   isOpenEnded: boolean;
   seriesStartDate: string;
   excludedOccurrences?: number[];
+  template?: RecurrenceTemplate;
 }
 
 export interface FinancialTransaction {
   id: string;
+  /** Identificador comum às duas contrapartidas de uma transferência. */
+  transferId?: string;
   type: TransactionType;
   description: string;
   amountInCents: number;

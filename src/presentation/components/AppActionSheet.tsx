@@ -1,6 +1,7 @@
 import { StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { KeyboardAwareScrollView } from './KeyboardAwareScrollView';
 import { AppButton } from './AppButton';
 import { AppModal } from './AppModal';
 import { AppText } from './AppText';
@@ -43,11 +44,13 @@ export function AppActionSheet({
       dismissOnBackdropPress
       maxWidth={560}
       contentStyle={{
+        maxHeight: '92%', flexShrink: 1,
         paddingHorizontal: theme.spacing.lg,
         paddingTop: theme.spacing.sm,
         paddingBottom: Math.max(insets.bottom, theme.spacing.md),
       }}
     >
+      <KeyboardAwareScrollView style={{flexGrow:0,flexShrink:1}} showsVerticalScrollIndicator>
       <View
         style={[
           styles.handle,
@@ -55,7 +58,7 @@ export function AppActionSheet({
         ]}
       />
 
-      <AppText variant="title" style={styles.title}>
+      <AppText accessibilityRole="header" variant="title" style={styles.title}>
         {title}
       </AppText>
 
@@ -86,6 +89,7 @@ export function AppActionSheet({
           fullWidth
         />
       </View>
+      </KeyboardAwareScrollView>
     </AppModal>
   );
 }

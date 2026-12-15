@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto';
 import { readdir, readFile, stat, writeFile } from 'node:fs/promises';
-import { relative, resolve } from 'node:path';
+import { relative, resolve, sep } from 'node:path';
 
 const root = resolve(process.cwd());
 const outputName = 'MANIFESTO_PROJETO.json';
@@ -31,9 +31,11 @@ async function collectFiles(directory) {
       continue;
     }
 
-    const projectPath = relative(root, absolutePath).replaceAll('\\\\', '/');
+    const projectPath = relative(root, absolutePath).split(sep).join('/');
 
-    if (projectPath === outputName) {
+    // Delivery patches and root-level UX checklist exports are not application files.
+    // Keep all other text files, including legitimate fixtures and documentation.
+    if (projectPath === outputName || /\.patch$/i.test(projectPath) || /^UX10[A-Z]\d*-caminhos-esperados\.txt$/i.test(projectPath)) {
       continue;
     }
 

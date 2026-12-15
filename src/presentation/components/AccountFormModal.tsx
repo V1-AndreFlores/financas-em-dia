@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react';
-import { StyleSheet, useWindowDimensions, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 
-import type { Account, AccountType } from '../../domain/entities/Account';
+import { supportsOverdraft } from '../../domain/services/accountManagement';
+import type { Account } from '../../domain/entities/Account';
 import {
   brDateToIso,
   getBrDateValidationError,
@@ -9,32 +10,24 @@ import {
   todayIsoDate,
 } from '../../shared/utils/date';
 import { createId } from '../../shared/utils/createId';
+import { requestDiscard } from './discardChanges';
 import { AppButton } from './AppButton';
-import { KeyboardAwareScrollView } from './KeyboardAwareScrollView';
-import { AppModal } from './AppModal';
+import { FinancialFormSheet } from './FinancialFormSheet';
 import { AppText } from './AppText';
 import { DateInput } from './DateInput';
 import { FilterChip } from './FilterChip';
 import { FormTextInput } from './FormTextInput';
 import { MoneyInput } from './MoneyInput';
-import { SectionTitle } from './SectionTitle';
-import { useAppTheme } from '../theme/AppThemeProvider';
+import { accountDetailsDraft, accountFormType } from '../models/accountCardPresentation';
 
 interface AccountFormModalProps {
   visible: boolean;
   account: Account | null;
   onRequestClose: () => void;
   onSave: (account: Account) => void;
+  saving?: boolean;
   onValidationError: (title: string, message: string) => void;
 }
-
-const accountTypeLabels: Record<AccountType, string> = {
-  checking: 'Conta corrente',
-  digital: 'Conta digital',
-  cash: 'Dinheiro',
-  savings: 'Poupança',
-  benefit: 'Benefício',
-};
 
 export function AccountFormModal({
   visible,
@@ -42,12 +35,13 @@ export function AccountFormModal({
   onRequestClose,
   onSave,
   onValidationError,
+  saving = false,
 }: AccountFormModalProps) {
-  const { theme } = useAppTheme();
-  const { height } = useWindowDimensions();
   const [name, setName] = useState('');
-  const [type, setType] = useState<AccountType>('digital');
+  const type = accountFormType(account);
   const [initialBalanceInCents, setInitialBalanceInCents] = useState(0);
+  const [negativeBalance, setNegativeBalance] = useState(false);
+  const [overdraftLimit, setOverdraftLimit] = useState(0);
   const [initialBalanceDate, setInitialBalanceDate] = useState(
     isoDateToBr(todayIsoDate()),
   );
@@ -58,24 +52,27 @@ export function AccountFormModal({
     }
 
     setName(account?.name ?? '');
-    setType(account?.type ?? 'digital');
-    setInitialBalanceInCents(account?.initialBalanceInCents ?? 0);
+    setInitialBalanceInCents(Math.abs(account?.initialBalanceInCents ?? 0));
+    setNegativeBalance((account?.initialBalanceInCents ?? 0) < 0);
+    setOverdraftLimit(account?.overdraftLimitInCents ?? 0);
     setInitialBalanceDate(
       isoDateToBr(account?.initialBalanceDate ?? todayIsoDate()),
     );
   }, [account, visible]);
 
+  const dirty = name !== (account?.name ?? '') || initialBalanceInCents !== Math.abs(account?.initialBalanceInCents ?? 0) || negativeBalance !== ((account?.initialBalanceInCents ?? 0)<0) || overdraftLimit !== (account?.overdraftLimitInCents ?? 0) || initialBalanceDate !== isoDateToBr(account?.initialBalanceDate ?? todayIsoDate());
+  const close = () => requestDiscard(dirty,onRequestClose,saving);
   const save = () => {
     const normalizedName = name.trim();
     const dateValidationError = getBrDateValidationError(initialBalanceDate);
-    const isoDate = brDateToIso(initialBalanceDate);
+    const isoDate = account?.initialBalanceDate ?? brDateToIso(initialBalanceDate);
 
     if (!normalizedName) {
       onValidationError('Nome obrigatório', 'Informe o nome da conta ou carteira.');
       return;
     }
 
-    if (dateValidationError || !isoDate) {
+    if (!isoDate || (!account && dateValidationError)) {
       onValidationError(
         'Data inválida',
         dateValidationError ?? 'Informe uma data válida para o saldo inicial.',
@@ -83,105 +80,74 @@ export function AccountFormModal({
       return;
     }
 
+    if (!Number.isSafeInteger(initialBalanceInCents) || !Number.isSafeInteger(overdraftLimit)) {
+      onValidationError('Valor inválido', 'Informe um saldo e limite válidos.');
+      return;
+    }
     const now = new Date().toISOString();
 
+    if (account) {
+      onSave(accountDetailsDraft(account, normalizedName, overdraftLimit, now));
+      return;
+    }
+
     onSave({
-      id: account?.id ?? createId('account'),
+      id: createId('account'),
       name: normalizedName,
       type,
-      initialBalanceInCents,
+      initialBalanceInCents: negativeBalance ? -initialBalanceInCents : initialBalanceInCents,
+      ...(supportsOverdraft(type) && overdraftLimit > 0 ? { overdraftLimitInCents: overdraftLimit } : {}),
       initialBalanceDate: isoDate,
-      isDefault: account?.isDefault ?? false,
-      isActive: account?.isActive ?? true,
-      createdAt: account?.createdAt ?? now,
+      isDefault: false,
+      isActive: true,
+      createdAt: now,
       updatedAt: now,
     });
   };
 
   return (
-    <AppModal
-      visible={visible}
-      presentation="bottom"
-      onRequestClose={onRequestClose}
-      dismissOnBackdropPress={false}
-      maxWidth={620}
-      contentStyle={{
-        maxHeight: height * 0.9,
-        paddingBottom: theme.spacing.md,
-        paddingHorizontal: theme.spacing.lg,
-        paddingTop: theme.spacing.sm,
-      }}
-    >
-      <View style={[styles.handle, { backgroundColor: theme.colors.border }]} />
-      <AppText variant="title" style={styles.title}>
-        {account ? 'Editar conta' : 'Nova conta'}
-      </AppText>
-      <AppText color="muted" style={styles.description}>
-        O saldo inicial representa o valor disponível na data informada.
-      </AppText>
-
-      <KeyboardAwareScrollView showsVerticalScrollIndicator={false}>
+    <FinancialFormSheet visible={visible} title={type === 'benefit' ? 'Editar carteira de benefícios' : (account ? 'Editar conta' : 'Nova conta')}
+      onClose={close} busy={saving} bodyKey={`${visible}-${account?.id ?? type}`} footer={<><AppButton title={type === 'benefit' ? 'Salvar carteira' : 'Salvar conta'} onPress={save} isLoading={saving} fullWidth /><AppButton title="Cancelar" variant="ghost" onPress={close} disabled={saving} fullWidth /></>}>
         <FormTextInput
           label="Nome"
+          compact
           maxLength={60}
           onChangeText={setName}
-          placeholder="Ex.: Banco digital"
+          placeholder={type === 'benefit' ? "Ex.: Vale-alimentação" : "Ex.: Itaú"}
           value={name}
         />
 
-        <SectionTitle title="Tipo" />
+        {!account && <>
+        <AppText variant="caption" color="muted">Saldo é</AppText>
         <View style={styles.chips}>
-          {(Object.keys(accountTypeLabels) as AccountType[]).map((accountType) => (
-            <FilterChip
-              key={accountType}
-              label={accountTypeLabels[accountType]}
-              selected={type === accountType}
-              onPress={() => setType(accountType)}
-            />
-          ))}
+          <FilterChip label="Positivo" selected={!negativeBalance} onPress={() => setNegativeBalance(false)} />
+          <FilterChip label="Negativo" selected={negativeBalance} onPress={() => setNegativeBalance(true)} />
         </View>
-
         <MoneyInput
           label="Saldo inicial"
+          compact
           valueInCents={initialBalanceInCents}
           onChangeValue={setInitialBalanceInCents}
         />
         <DateInput
           label="Data do saldo inicial"
+          compact
           onChangeText={setInitialBalanceDate}
           value={initialBalanceDate}
         />
+        </>}
 
-        <View style={styles.actions}>
-          <AppButton title="Salvar conta" onPress={save} fullWidth />
-          <AppButton title="Cancelar" variant="ghost" onPress={onRequestClose} fullWidth />
-        </View>
-      </KeyboardAwareScrollView>
-    </AppModal>
+        {supportsOverdraft(type) && <MoneyInput label="Limite da conta (opcional)" compact valueInCents={overdraftLimit} onChangeValue={setOverdraftLimit} />}
+        {account && <AppText variant="caption" color="muted">Para atualizar o saldo da conta, utilize a opção Ajustar saldo.</AppText>}
+
+    </FinancialFormSheet>
   );
 }
 
 const styles = StyleSheet.create({
-  actions: {
-    gap: 10,
-  },
   chips: {
     flexDirection: 'row',
     flexWrap: 'wrap',
     gap: 8,
-    marginBottom: 18,
-  },
-  description: {
-    marginBottom: 18,
-  },
-  handle: {
-    alignSelf: 'center',
-    borderRadius: 999,
-    height: 4,
-    marginBottom: 16,
-    width: 46,
-  },
-  title: {
-    marginBottom: 6,
   },
 });

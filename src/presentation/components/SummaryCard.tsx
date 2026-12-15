@@ -39,7 +39,7 @@ export function SummaryCard({
       <AppText variant="caption" color="muted" style={styles.label}>
         {label}
       </AppText>
-      <AppText variant="subtitle" style={{ color }}>
+      <AppText variant="subtitle" style={{ color, fontVariant: ['tabular-nums'] }}>
         {value}
       </AppText>
     </AppCard>
@@ -51,6 +51,7 @@ const styles = StyleSheet.create({
     flexBasis: '48%',
     flexGrow: 1,
     minWidth: 145,
+    gap: 4,
   },
   fullWidth: {
     flexBasis: '100%',
@@ -60,7 +61,7 @@ const styles = StyleSheet.create({
     borderRadius: 10,
     height: 38,
     justifyContent: 'center',
-    marginBottom: 12,
+    marginBottom: 4,
     width: 38,
   },
   label: {

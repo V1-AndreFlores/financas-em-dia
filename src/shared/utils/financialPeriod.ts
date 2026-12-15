@@ -19,8 +19,9 @@ export function addMonths(date: Date, months: number): Date {
   return result;
 }
 
-export function getFinancialPeriodReferenceDate(monthOffset: number): Date {
-  return addMonths(new Date(), monthOffset);
+export function getFinancialPeriodReferenceDate(monthOffset: number, today = new Date()): Date {
+  // Preserve a posição relativa ao início do ciclo (limitado ao dia 28).
+  return new Date(today.getFullYear(), today.getMonth() + monthOffset, Math.min(today.getDate(), 28));
 }
 
 export function getFinancialPeriod(

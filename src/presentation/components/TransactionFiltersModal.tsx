@@ -19,16 +19,16 @@ import { AppModal } from './AppModal';
 import { AppText } from './AppText';
 import { DateInput } from './DateInput';
 import { FilterChip } from './FilterChip';
-import { FormTextInput } from './FormTextInput';
+import { ChoiceField } from './ChoiceField';
+import { transactionFilterChoices } from '../models/transactionList';
 import { MoneyInput } from './MoneyInput';
-import { SectionTitle } from './SectionTitle';
 import { useAppTheme } from '../theme/AppThemeProvider';
 
 export type TransactionPeriodScope = 'cycle' | 'all' | 'custom';
 
 export interface TransactionAdvancedFilters {
   periodScope: TransactionPeriodScope;
-  type: 'all' | TransactionType;
+  type: 'all' | 'transfer' | TransactionType;
   status: 'all' | TransactionStatus;
   categoryId: string | null;
   accountId: string | null;
@@ -72,8 +72,11 @@ export function TransactionFiltersModal({
   onValidationError,
 }: TransactionFiltersModalProps) {
   const { theme } = useAppTheme();
-  const { height } = useWindowDimensions();
+  const { height, width, fontScale } = useWindowDimensions();
+  const wide = width / Math.max(1, fontScale) >= 365;
+  const pinActions = height / Math.max(1, fontScale) >= 560;
   const [draft, setDraft] = useState(value);
+  const [choiceRevision, setChoiceRevision] = useState(0);
   const [startDate, setStartDate] = useState(isoDateToBr(period.start));
   const [endDate, setEndDate] = useState(isoDateToBr(period.end));
 
@@ -83,6 +86,7 @@ export function TransactionFiltersModal({
     }
 
     setDraft(value);
+    setChoiceRevision(current => current + 1);
     setStartDate(isoDateToBr(value.customStartDate ?? period.start));
     setEndDate(isoDateToBr(value.customEndDate ?? period.end));
   }, [period.end, period.start, value, visible]);
@@ -128,6 +132,27 @@ export function TransactionFiltersModal({
     onApply({ ...draft, customStartDate, customEndDate });
   };
 
+  // In short viewports (including resized keyboard layouts), keep all actions reachable by scrolling.
+  const actions = (
+    <View style={[styles.actions, { borderTopColor: theme.colors.border }]}>
+        <AppButton title="Aplicar filtros" onPress={apply} fullWidth />
+        <View style={[styles.secondaryActions, !wide && styles.stacked]}>
+          <AppButton
+            title="Limpar filtros"
+            variant="secondary"
+            style={[styles.footerButton, !wide && styles.footerButtonStacked]}
+            onPress={() => {
+              setDraft(defaultTransactionAdvancedFilters);
+              setChoiceRevision(current => current + 1);
+              setStartDate(isoDateToBr(period.start));
+              setEndDate(isoDateToBr(period.end));
+            }}
+          />
+          <AppButton title="Cancelar" variant="ghost" onPress={onRequestClose} style={[styles.footerButton, !wide && styles.footerButtonStacked]} />
+        </View>
+      </View>
+  );
+
   return (
     <AppModal
       visible={visible}
@@ -137,6 +162,7 @@ export function TransactionFiltersModal({
       maxWidth={680}
       contentStyle={{
         maxHeight: height * 0.92,
+        flexShrink: 1,
         paddingBottom: theme.spacing.md,
         paddingHorizontal: theme.spacing.lg,
         paddingTop: theme.spacing.sm,
@@ -150,8 +176,8 @@ export function TransactionFiltersModal({
         Combine período, situação, categoria, conta e faixa de valor.
       </AppText>
 
-      <KeyboardAwareScrollView showsVerticalScrollIndicator={false}>
-        <SectionTitle title="Período" />
+      <KeyboardAwareScrollView style={styles.scroll} showsVerticalScrollIndicator keyboardShouldPersistTaps="handled">
+        <AppText style={styles.sectionLabel}>Período</AppText>
         <View style={styles.chips}>
           <FilterChip
             label="Ciclo selecionado"
@@ -189,71 +215,44 @@ export function TransactionFiltersModal({
           </View>
         ) : null}
 
-        <SectionTitle title="Tipo" />
+        <AppText style={styles.sectionLabel}>Tipo</AppText>
         <View style={styles.chips}>
-          {(['all', 'expense', 'income'] as const).map((type) => (
+          {(['all', 'expense', 'income', 'transfer'] as const).map((type) => (
             <FilterChip
               key={type}
-              label={type === 'all' ? 'Todos' : type === 'expense' ? 'Despesas' : 'Receitas'}
+              label={type === 'all' ? 'Todos' : type === 'expense' ? 'Despesas' : type === 'transfer' ? 'Transferências' : 'Receitas'}
               selected={draft.type === type}
               onPress={() => setDraft((current) => ({ ...current, type }))}
             />
           ))}
         </View>
 
-        <SectionTitle title="Situação" />
+        <AppText style={styles.sectionLabel}>Situação</AppText>
         <View style={styles.chips}>
           {(['all', 'paid', 'pending'] as const).map((status) => (
             <FilterChip
               key={status}
-              label={status === 'all' ? 'Todas' : status === 'paid' ? 'Efetivados' : 'Pendentes'}
+              label={status === 'all' ? 'Todas' : status === 'paid' ? 'Pagos ou recebidos' : 'Pendentes'}
               selected={draft.status === status}
               onPress={() => setDraft((current) => ({ ...current, status }))}
             />
           ))}
         </View>
 
-        <SectionTitle title="Categoria" />
-        <View style={styles.chips}>
-          <FilterChip
-            label="Todas"
-            selected={draft.categoryId === null}
-            onPress={() => setDraft((current) => ({ ...current, categoryId: null }))}
-          />
-          {categories
-            .filter((category) => category.isActive)
-            .map((category) => (
-              <FilterChip
-                key={category.id}
-                label={category.name}
-                selected={draft.categoryId === category.id}
-                onPress={() =>
-                  setDraft((current) => ({ ...current, categoryId: category.id }))
-                }
-              />
-            ))}
-        </View>
-
-        <SectionTitle title="Conta ou carteira" />
-        <View style={styles.chips}>
-          <FilterChip
-            label="Todas"
-            selected={draft.accountId === null}
-            onPress={() => setDraft((current) => ({ ...current, accountId: null }))}
-          />
-          {accounts
-            .filter((account) => account.isActive)
-            .map((account) => (
-              <FilterChip
-                key={account.id}
-                label={account.name}
-                selected={draft.accountId === account.id}
-                onPress={() =>
-                  setDraft((current) => ({ ...current, accountId: account.id }))
-                }
-              />
-            ))}
-        </View>
+        <ChoiceField
+          key={`category-${choiceRevision}`}
+          label="Categoria"
+          value={draft.categoryId ?? ''}
+          hierarchical options={[{id:'',name:'Todas'},...categories.map(c=>({id:c.id,color:c.color,icon:c.icon,favorite:c.favorite,sortOrder:c.sortOrder,isActive:c.isActive,name:c.isActive?c.name:`${c.name} (inativa)`,parentId:c.parentId}))]}
+          onChange={id => setDraft(current => ({ ...current, categoryId: id || null }))}
+        />
+        <ChoiceField
+          key={`account-${choiceRevision}`}
+          label="Conta ou carteira"
+          value={draft.accountId ?? ''}
+          options={transactionFilterChoices(accounts, draft.accountId, true)}
+          onChange={id => setDraft(current => ({ ...current, accountId: id || null }))}
+        />
 
         <View style={styles.twoColumns}>
           <View style={styles.column}>
@@ -276,47 +275,44 @@ export function TransactionFiltersModal({
           </View>
         </View>
 
-        <View style={styles.actions}>
-          <AppButton title="Aplicar filtros" onPress={apply} fullWidth />
-          <AppButton
-            title="Limpar filtros"
-            variant="secondary"
-            onPress={() => {
-              setDraft(defaultTransactionAdvancedFilters);
-              setStartDate(isoDateToBr(period.start));
-              setEndDate(isoDateToBr(period.end));
-            }}
-            fullWidth
-          />
-          <AppButton title="Cancelar" variant="ghost" onPress={onRequestClose} fullWidth />
-        </View>
+        {!pinActions && actions}
       </KeyboardAwareScrollView>
+      {pinActions && actions}
     </AppModal>
   );
 }
 
 const styles = StyleSheet.create({
   actions: {
-    gap: 10,
+    gap: 6,
+    borderTopWidth: StyleSheet.hairlineWidth,
+    paddingTop: 8,
+    flexShrink: 0,
   },
+  secondaryActions: { flexDirection: 'row', gap: 6 },
+  stacked: { flexDirection: 'column' },
+  footerButton: { flex: 1, paddingHorizontal: 8 },
+  footerButtonStacked: { flex: 0, width: '100%' },
+  scroll: { flexShrink: 1, flexGrow: 0, minHeight: 0 },
+  sectionLabel: { fontWeight: '600', marginBottom: 6 },
   chips: {
     flexDirection: 'row',
     flexWrap: 'wrap',
     gap: 8,
-    marginBottom: 18,
+    marginBottom: 12,
   },
   column: {
     flex: 1,
     minWidth: 140,
   },
   description: {
-    marginBottom: 18,
+    marginBottom: 12,
   },
   handle: {
     alignSelf: 'center',
     borderRadius: 999,
     height: 4,
-    marginBottom: 16,
+    marginBottom: 8,
     width: 46,
   },
   title: {

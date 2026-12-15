@@ -6,11 +6,6 @@
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "automatic",
-    "splash": {
-      "image": "./assets/images/splash.png",
-      "resizeMode": "cover",
-      "backgroundColor": "#031B5C"
-    },
     "ios": {
       "supportsTablet": true,
       "bundleIdentifier": "com.andreflores.financasemdia",
@@ -20,22 +15,37 @@
     },
     "android": {
       "package": "com.andreflores.financasemdia",
+      "blockedPermissions": [
+        "android.permission.READ_EXTERNAL_STORAGE",
+        "android.permission.WRITE_EXTERNAL_STORAGE",
+        "android.permission.MANAGE_EXTERNAL_STORAGE"
+      ],
       "adaptiveIcon": {
         "foregroundImage": "./assets/android-icon-foreground.png",
         "backgroundImage": "./assets/android-icon-background.png",
         "monochromeImage": "./assets/android-icon-monochrome.png",
         "backgroundColor": "#164A6B"
       },
-      "edgeToEdgeEnabled": true,
       "predictiveBackGestureEnabled": false
     },
     "web": {
       "favicon": "./assets/favicon.png"
     },
     "plugins": [
+      [
+        "expo-splash-screen",
+        {
+          "image": "./assets/icon.png",
+          "imageWidth": 200,
+          "resizeMode": "contain",
+          "backgroundColor": "#031B5C"
+        }
+      ],      
       "expo-sqlite",
       "expo-font",
       "expo-notifications",
+      ["expo-sharing", { "android": { "enabled": false }, "ios": { "enabled": false } }],
+      "expo-status-bar",
       [
         "expo-local-authentication",
         {

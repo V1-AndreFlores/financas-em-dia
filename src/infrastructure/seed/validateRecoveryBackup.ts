@@ -1,0 +1,36 @@
+import type { LocalRecoveryBackup } from '../../domain/entities/AppSnapshot';
+import { validateTransferPairs } from '../../domain/services/transferManagement';
+import { parseIsoDate } from '../../shared/utils/date';
+import { normalizeAppSnapshot } from './normalizeAppSnapshot';
+
+function canonical(value: unknown): string {
+  if (Array.isArray(value)) return `[${value.map(canonical).join(',')}]`;
+  if (value !== null && typeof value === 'object') {
+    const record = value as Record<string, unknown>;
+    return `{${Object.keys(record).filter((key) => record[key] !== undefined).sort()
+      .map((key) => `${JSON.stringify(key)}:${canonical(record[key])}`).join(',')}}`;
+  }
+  return JSON.stringify(value) ?? 'null';
+}
+
+/** Rejeita versões desconhecidas e dados que seriam descartados pela normalização. */
+export function validateRecoveryBackup(value: unknown): LocalRecoveryBackup {
+  const invalid = () => new Error('A cópia de recuperação é inválida ou incompatível.');
+  if (!value || typeof value !== 'object') throw invalid();
+  const backup = value as Partial<LocalRecoveryBackup>;
+  if (backup.formatVersion !== 1 || typeof backup.createdAt !== 'string' ||
+      !Number.isFinite(Date.parse(backup.createdAt)) || backup.snapshot?.version !== 3) throw invalid();
+  const snapshot = normalizeAppSnapshot(backup.snapshot);
+  if (canonical(snapshot) !== canonical(backup.snapshot) || snapshot.settings.appLockMode !== 'none') throw invalid();
+  const accountIds = new Set(snapshot.accounts.map((account) => account.id));
+  const categoryIds = new Set(snapshot.categories.map((category) => category.id));
+  if (accountIds.size !== snapshot.accounts.length || categoryIds.size !== snapshot.categories.length ||
+      new Set(snapshot.transactions.map((transaction) => transaction.id)).size !== snapshot.transactions.length ||
+      snapshot.accounts.some((account) => !Number.isSafeInteger(account.initialBalanceInCents) || !parseIsoDate(account.initialBalanceDate)) ||
+      snapshot.transactions.some((transaction) => !Number.isSafeInteger(transaction.amountInCents) ||
+        !parseIsoDate(transaction.date) || !accountIds.has(transaction.accountId) || !categoryIds.has(transaction.categoryId) ||
+        (transaction.recurring?.template && (!accountIds.has(transaction.recurring.template.accountId) ||
+          !categoryIds.has(transaction.recurring.template.categoryId))))) throw invalid();
+  validateTransferPairs(snapshot.transactions, snapshot.accounts);
+  return { formatVersion: 1, createdAt: backup.createdAt, snapshot };
+}

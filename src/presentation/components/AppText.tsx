@@ -1,6 +1,7 @@
 import { Text, type TextProps, type TextStyle } from 'react-native';
 
 import { useAppTheme } from '../theme/AppThemeProvider';
+import { designTokens } from '../theme/designTokens';
 
 type AppTextVariant = 'body' | 'caption' | 'subtitle' | 'title' | 'hero';
 type AppTextColor = 'default' | 'muted' | 'primary' | 'income' | 'expense';
@@ -11,29 +12,8 @@ interface AppTextProps extends TextProps {
 }
 
 const variantStyles: Record<AppTextVariant, TextStyle> = {
-  body: {
-    fontSize: 16,
-    lineHeight: 22,
-  },
-  caption: {
-    fontSize: 13,
-    lineHeight: 18,
-  },
-  subtitle: {
-    fontSize: 18,
-    fontWeight: '600',
-    lineHeight: 24,
-  },
-  title: {
-    fontSize: 24,
-    fontWeight: '700',
-    lineHeight: 30,
-  },
-  hero: {
-    fontSize: 32,
-    fontWeight: '800',
-    lineHeight: 38,
-  },
+  ...designTokens.typography,
+  hero: { ...designTokens.typography.hero, fontVariant: ['tabular-nums'] },
 };
 
 export function AppText({

@@ -1,93 +1,51 @@
+import { useState } from 'react';
 import { Ionicons } from '@expo/vector-icons';
-import { Pressable, StyleSheet, View } from 'react-native';
-
+import { Pressable, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { useAppDispatch, useAppSelector } from '../../application/store/hooks';
-import {
-  financialPeriodMoved,
-  financialPeriodReset,
-} from '../../features/financialPeriod/financialPeriodSlice';
-import {
-  getFinancialPeriod,
-  getFinancialPeriodReferenceDate,
-} from '../../shared/utils/financialPeriod';
+import { financialPeriodMoved, financialPeriodReset } from '../../features/financialPeriod/financialPeriodSlice';
+import { getFinancialPeriod, getFinancialPeriodReferenceDate, type FinancialPeriod } from '../../shared/utils/financialPeriod';
+import { compactCycleLabel, cycleHeadingInline } from '../models/homeOverview';
 import { AppText } from './AppText';
 import { useAppTheme } from '../theme/AppThemeProvider';
 
-export function FinancialPeriodNavigator() {
+function CycleControl({ period, monthOffset, inline }: { period: FinancialPeriod; monthOffset: number; inline: boolean }) {
   const dispatch = useAppDispatch();
   const { theme } = useAppTheme();
-  const monthOffset = useAppSelector((state) => state.financialPeriod.monthOffset);
-  const startDay = useAppSelector((state) => state.settings.financialMonthStartDay);
-  const period = getFinancialPeriod(
-    getFinancialPeriodReferenceDate(monthOffset),
-    startDay,
-  );
+  return <View style={[styles.container, inline && styles.inline, { backgroundColor: theme.colors.surfaceSecondary, borderColor: theme.colors.border }]}>
+    <Pressable accessibilityRole="button" accessibilityLabel="Período anterior" accessibilityState={{ disabled: monthOffset <= -120 }} disabled={monthOffset <= -120} onPress={() => dispatch(financialPeriodMoved(-1))} style={styles.arrow}>
+      <Ionicons name="chevron-back" size={18} color={theme.colors.primary} />
+    </Pressable>
+    <Pressable accessibilityRole="button" accessibilityLabel={`${period.label}. Voltar ao período atual`} onPress={() => dispatch(financialPeriodReset())} style={styles.labelArea}>
+      <AppText style={styles.label}>{compactCycleLabel(period)}</AppText>
+    </Pressable>
+    <Pressable accessibilityRole="button" accessibilityLabel="Próximo período" accessibilityState={{ disabled: monthOffset >= 120 }} disabled={monthOffset >= 120} onPress={() => dispatch(financialPeriodMoved(1))} style={styles.arrow}>
+      <Ionicons name="chevron-forward" size={18} color={theme.colors.primary} />
+    </Pressable>
+  </View>;
+}
 
-  return (
-    <View
-      style={[
-        styles.container,
-        {
-          backgroundColor: theme.colors.surface,
-          borderColor: theme.colors.border,
-        },
-      ]}
-    >
-      <Pressable
-        accessibilityLabel="Ciclo anterior"
-        onPress={() => dispatch(financialPeriodMoved(-1))}
-        style={({ pressed }) => [styles.arrow, { opacity: pressed ? 0.55 : 1 }]}
-      >
-        <Ionicons name="chevron-back" size={22} color={theme.colors.primary} />
-      </Pressable>
-
-      <Pressable
-        accessibilityRole="button"
-        accessibilityLabel="Voltar para o ciclo atual"
-        onPress={() => dispatch(financialPeriodReset())}
-        style={styles.labelArea}
-      >
-        <AppText variant="caption" color="muted">
-          {monthOffset === 0 ? 'Ciclo atual' : monthOffset < 0 ? 'Ciclo anterior' : 'Ciclo futuro'}
-        </AppText>
-        <AppText style={styles.label}>{period.label}</AppText>
-      </Pressable>
-
-      <Pressable
-        accessibilityLabel="Próximo ciclo"
-        onPress={() => dispatch(financialPeriodMoved(1))}
-        style={({ pressed }) => [styles.arrow, { opacity: pressed ? 0.55 : 1 }]}
-      >
-        <Ionicons name="chevron-forward" size={22} color={theme.colors.primary} />
-      </Pressable>
-    </View>
-  );
+export function FinancialPeriodNavigator({ title }: { title?: string } = {}) {
+  const { theme } = useAppTheme();
+  const { width, fontScale } = useWindowDimensions();
+  const [measured, setMeasured] = useState<number | null>(null);
+  const monthOffset = useAppSelector(state => state.financialPeriod.monthOffset);
+  const startDay = useAppSelector(state => state.settings.financialMonthStartDay);
+  const period = getFinancialPeriod(getFinancialPeriodReferenceDate(monthOffset), startDay);
+  const inline = !!title && cycleHeadingInline(measured ?? width - 2 * theme.spacing.md, fontScale, period);
+  return <View onLayout={event => setMeasured(event.nativeEvent.layout.width)} style={[styles.heading, inline && styles.headingInline]}>
+    {title && <AppText accessibilityRole="header" variant="title" style={inline ? styles.titleInline : styles.title}>{title}</AppText>}
+    <CycleControl period={period} monthOffset={monthOffset} inline={inline} />
+  </View>;
 }
 
 const styles = StyleSheet.create({
-  arrow: {
-    alignItems: 'center',
-    height: 44,
-    justifyContent: 'center',
-    width: 44,
-  },
-  container: {
-    alignItems: 'center',
-    borderRadius: 16,
-    borderWidth: 1,
-    flexDirection: 'row',
-    marginBottom: 16,
-    paddingHorizontal: 4,
-    paddingVertical: 6,
-  },
-  label: {
-    fontWeight: '700',
-    marginTop: 1,
-    textAlign: 'center',
-  },
-  labelArea: {
-    alignItems: 'center',
-    flex: 1,
-    paddingHorizontal: 6,
-  },
+  heading: { gap: 6, marginBottom: 10 },
+  headingInline: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  title: { flexShrink: 1 },
+  titleInline: { flex: 1, minWidth: 0, fontSize: 21, lineHeight: 27 },
+  container: { alignItems: 'center', borderRadius: 12, borderWidth: 1, flexDirection: 'row', minWidth: 0 },
+  inline: { maxWidth: '58%', flexShrink: 1 },
+  arrow: { alignItems: 'center', minHeight: 44, justifyContent: 'center', width: 44 },
+  label: { fontWeight: '600', fontSize: 13, lineHeight: 18, textAlign: 'center' },
+  labelArea: { alignItems: 'center', flexShrink: 1, flexGrow: 1, minWidth: 0, paddingVertical: 4, minHeight: 44, justifyContent: 'center' },
 });

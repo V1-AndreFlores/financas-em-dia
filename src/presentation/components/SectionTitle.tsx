@@ -10,7 +10,7 @@ interface SectionTitleProps {
 export function SectionTitle({ title, description }: SectionTitleProps) {
   return (
     <View style={styles.container}>
-      <AppText variant="subtitle">{title}</AppText>
+      <AppText accessibilityRole="header" variant="subtitle">{title}</AppText>
       {description ? (
         <AppText variant="caption" color="muted" style={styles.description}>
           {description}

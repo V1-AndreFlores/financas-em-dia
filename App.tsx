@@ -5,17 +5,27 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { StatusBar } from 'expo-status-bar';
 
 import { AppNavigator } from './src/application/navigation/AppNavigator';
+import { cleanupAndroidBackupFiles } from './src/infrastructure/backup/androidBackupFiles';
+import { cleanupStatementFiles } from './src/infrastructure/reports/statementFiles';
 import { appDataRepository } from './src/infrastructure/persistence/appDataRepository';
-import { notificationService } from './src/infrastructure/notifications/notificationService';
 import { securityService } from './src/infrastructure/security/securityService';
+import { upgradeSubcategoryCatalog } from './src/domain/services/subcategoryCatalog';
+import { upgradeCategoryCatalog } from './src/domain/services/categoryCatalog';
 import { normalizeAppSnapshot } from './src/infrastructure/seed/normalizeAppSnapshot';
 import { AppText } from './src/presentation/components/AppText';
 import { AppLockScreen } from './src/presentation/screens/AppLockScreen';
 import { AppSplashScreen } from './src/presentation/screens/AppSplashScreen';
 import { AppThemeProvider, useAppTheme } from './src/presentation/theme/AppThemeProvider';
-import { store } from './src/application/store';
+import { store, syncHydratedNotifications } from './src/application/store';
 import { useAppDispatch, useAppSelector } from './src/application/store/hooks';
 import { accountsReplaced } from './src/features/accounts/accountsSlice';
+import { creditCardPaymentsReplaced } from './src/features/creditCards/creditCardPaymentsSlice';
+import { creditCardPurchasesReplaced } from './src/features/creditCards/creditCardPurchasesSlice';
+import { goalsReplaced } from './src/features/goals/goalsSlice';
+import { budgetsReplaced } from './src/features/budgets/budgetsSlice';
+import { incomeReplaced } from './src/features/income/incomeSlice';
+import { debtsReplaced } from './src/features/debts/debtsSlice';
+import { creditCardsReplaced } from './src/features/creditCards/creditCardsSlice';
 import { appHydrated, appHydrationFailed } from './src/features/app/appSlice';
 import { categoriesReplaced } from './src/features/categories/categoriesSlice';
 import {
@@ -51,10 +61,12 @@ function BootstrapContent() {
 
   useEffect(() => {
     let isMounted = true;
+    cleanupAndroidBackupFiles();
+    cleanupStatementFiles();
 
     const hydrate = async () => {
       try {
-        const snapshot = normalizeAppSnapshot(await appDataRepository.load());
+        const snapshot = upgradeSubcategoryCatalog(upgradeCategoryCatalog(normalizeAppSnapshot(await appDataRepository.load())));
 
         await appDataRepository.save(snapshot);
 
@@ -63,13 +75,20 @@ function BootstrapContent() {
         }
 
         dispatch(accountsReplaced(snapshot.accounts));
+        dispatch(incomeReplaced(snapshot.incomeRecords ?? []));
+        dispatch(budgetsReplaced(snapshot.budgets ?? []));
+        dispatch(goalsReplaced(snapshot.goals ?? []));
+        dispatch(debtsReplaced(snapshot.debts ?? []));
+        dispatch(creditCardsReplaced(snapshot.creditCards ?? []));
+        dispatch(creditCardPurchasesReplaced(snapshot.creditCardPurchases ?? []));
+        dispatch(creditCardPaymentsReplaced(snapshot.creditCardPayments ?? []));
         dispatch(categoriesReplaced(snapshot.categories));
         dispatch(transactionsReplaced(snapshot.transactions));
         dispatch(settingsReplaced(snapshot.settings));
         dispatch(appHydrated());
 
         try {
-          await notificationService.sync(snapshot.transactions, snapshot.settings);
+          await syncHydratedNotifications();
         } catch {
           // Falhas do serviço do sistema não interrompem o acesso aos dados financeiros.
         }
@@ -126,6 +145,7 @@ function BootstrapContent() {
     const subscription = AppState.addEventListener('change', (nextState) => {
       const wasActive = appState.current === 'active';
       appState.current = nextState;
+      if (nextState === 'active') { cleanupAndroidBackupFiles(); cleanupStatementFiles(); }
 
       if (wasActive && nextState !== 'active' && lockMode !== 'none') {
         setIsUnlocked(false);

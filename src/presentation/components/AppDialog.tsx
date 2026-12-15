@@ -1,5 +1,6 @@
 import { StyleSheet, View } from 'react-native';
 
+import { KeyboardAwareScrollView } from './KeyboardAwareScrollView';
 import { AppButton } from './AppButton';
 import { AppModal } from './AppModal';
 import { AppText } from './AppText';
@@ -38,9 +39,10 @@ export function AppDialog({
       visible={visible}
       onRequestClose={onRequestClose}
       dismissOnBackdropPress={dismissOnBackdropPress}
-      contentStyle={{ padding: theme.spacing.lg }}
+      contentStyle={{ padding: theme.spacing.lg, maxHeight: '92%', flexShrink: 1 }}
     >
-      <AppText variant="title" style={styles.title}>
+      <KeyboardAwareScrollView style={{flexGrow:0,flexShrink:1}} showsVerticalScrollIndicator>
+      <AppText accessibilityRole="header" variant="title" style={styles.title}>
         {title}
       </AppText>
 
@@ -62,6 +64,7 @@ export function AppDialog({
           />
         ))}
       </View>
+      </KeyboardAwareScrollView>
     </AppModal>
   );
 }

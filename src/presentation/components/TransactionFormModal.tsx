@@ -1,5 +1,6 @@
+import { hierarchicalChoices } from '../../domain/services/categoryHierarchy';
 import { useEffect, useMemo, useState } from 'react';
-import { StyleSheet, useWindowDimensions, View } from 'react-native';
+import { StyleSheet } from 'react-native';
 
 import type { Account } from '../../domain/entities/Account';
 import type { Category } from '../../domain/entities/Category';
@@ -12,17 +13,21 @@ import {
   brDateToIso,
   getBrDateValidationError,
   isoDateToBr,
+  todayIsoDate,
 } from '../../shared/utils/date';
+import { requestDiscard } from './discardChanges';
 import { AppButton } from './AppButton';
-import { KeyboardAwareScrollView } from './KeyboardAwareScrollView';
-import { AppModal } from './AppModal';
+import { FinancialFormSheet } from './FinancialFormSheet';
+import { draftChanged } from '../models/dailyExperience';
+import { suggestedEntryStatus } from '../models/transactionList';
 import { AppText } from './AppText';
 import { DateInput } from './DateInput';
-import { FilterChip } from './FilterChip';
+import { EntryOptions } from './EntryOptions';
+import { entryPaidLabel } from '../models/entryPresentation';
 import { FormTextInput } from './FormTextInput';
 import { MoneyInput } from './MoneyInput';
-import { SectionTitle } from './SectionTitle';
-import { useAppTheme } from '../theme/AppThemeProvider';
+import { ChoiceField } from './ChoiceField';
+import { DetailDisclosure } from './ModuleMenu';
 
 interface TransactionFormModalProps {
   visible: boolean;
@@ -43,8 +48,6 @@ export function TransactionFormModal({
   onSave,
   onValidationError,
 }: TransactionFormModalProps) {
-  const { theme } = useAppTheme();
-  const { height } = useWindowDimensions();
   const [type, setType] = useState<TransactionType>('expense');
   const [description, setDescription] = useState('');
   const [amountInCents, setAmountInCents] = useState(0);
@@ -73,12 +76,15 @@ export function TransactionFormModal({
     () =>
       categories.filter(
         (category) =>
-          category.isActive &&
+          (category.isActive || category.id === transaction?.categoryId) &&
           (category.type === type || category.type === 'both'),
       ),
-    [categories, type],
+    [categories, type, transaction?.categoryId],
   );
 
+  const dirty = !!transaction && draftChanged([transaction.type,transaction.description,transaction.amountInCents,isoDateToBr(transaction.date),transaction.categoryId,transaction.accountId,transaction.status,transaction.notes ?? ''],[type,description,amountInCents,date,categoryId,accountId,status,notes]);
+  const close = () => requestDiscard(dirty,onRequestClose);
+  const changeDate = (value: string) => { setDate(value); const parsed=brDateToIso(value); if(parsed) setStatus(current=>suggestedEntryStatus(current,parsed,todayIsoDate())); };
   const save = () => {
     if (!transaction) {
       return;
@@ -106,7 +112,7 @@ export function TransactionFormModal({
       return;
     }
 
-    if (!categoryId || !accountId) {
+    if (!availableCategories.some(category => category.id === categoryId) || !accounts.some(account => account.id === accountId && (account.isActive || account.id === transaction?.accountId))) {
       onValidationError(
         'Dados incompletos',
         'Selecione uma categoria e uma conta ou carteira.',
@@ -129,151 +135,61 @@ export function TransactionFormModal({
   };
 
   return (
-    <AppModal
-      visible={visible}
-      presentation="bottom"
-      onRequestClose={onRequestClose}
-      dismissOnBackdropPress={false}
-      maxWidth={620}
-      contentStyle={{
-        maxHeight: height * 0.92,
-        paddingBottom: theme.spacing.md,
-        paddingHorizontal: theme.spacing.lg,
-        paddingTop: theme.spacing.sm,
-      }}
-    >
-      <View style={[styles.handle, { backgroundColor: theme.colors.border }]} />
-      <AppText variant="title" style={styles.title}>
-        Editar lançamento
-      </AppText>
+    <FinancialFormSheet visible={visible} title="Editar lançamento" busy={false} onClose={close} footer={<><AppButton title="Salvar alterações" onPress={save} fullWidth /><AppButton title="Cancelar" variant="ghost" onPress={close} fullWidth /></>}>
       <AppText color="muted" style={styles.description}>
-        Altere os dados desta ocorrência. Parcelas e recorrências continuam independentes.
+        Altere os campos desejados. Depois, escolha se deseja aplicar as alterações apenas a este lançamento ou aos pendentes da série.
       </AppText>
 
-      <KeyboardAwareScrollView showsVerticalScrollIndicator={false}>
-        <SectionTitle title="Tipo" />
-        <View style={styles.chips}>
-          <FilterChip
-            label="Despesa"
-            selected={type === 'expense'}
-            onPress={() => {
-              setType('expense');
-              setCategoryId('');
-            }}
-          />
-          <FilterChip
-            label="Receita"
-            selected={type === 'income'}
-            onPress={() => {
-              setType('income');
-              setCategoryId('');
-            }}
-          />
-        </View>
+        <EntryOptions label="Tipo" value={type} onChange={next => { if (next !== type) { setType(next); setCategoryId(''); } }} options={[
+          { id: 'expense', label: 'Despesa', icon: 'arrow-down-outline', tone: 'expense' },
+          { id: 'income', label: 'Receita', icon: 'arrow-up-outline', tone: 'income' },
+        ]} />
 
         <FormTextInput
-          label="Descrição"
+          label="Descrição" leadingIcon="create-outline" compact
           maxLength={80}
           onChangeText={setDescription}
           value={description}
         />
         <MoneyInput
-          label="Valor"
+          label="Valor" emphasis tone={type} compact
           valueInCents={amountInCents}
           onChangeValue={setAmountInCents}
         />
-        <DateInput label="Data" onChangeText={setDate} value={date} />
+        <DateInput leadingIcon="calendar-outline" compact label="Data" onChangeText={changeDate} value={date} />
 
-        <SectionTitle title="Categoria" />
-        <View style={styles.chips}>
-          {availableCategories.map((category) => (
-            <FilterChip
-              key={category.id}
-              label={category.name}
-              selected={categoryId === category.id}
-              onPress={() => setCategoryId(category.id)}
-            />
-          ))}
-        </View>
+        <ChoiceField compact icon="wallet-outline" label="Conta ou carteira" value={accountId}
+          options={accounts.filter(account => account.isActive || account.id === transaction?.accountId).map(account => ({ ...account, name: account.isActive ? account.name : `${account.name} (inativa)` }))}
+          onChange={setAccountId} />
+        <ChoiceField key={type} compact icon="pricetag-outline" label="Categoria" value={categoryId} hierarchical options={hierarchicalChoices(categories,availableCategories)} onChange={setCategoryId} />
 
-        <SectionTitle title="Conta ou carteira" />
-        <View style={styles.chips}>
-          {accounts
-            .filter((account) => account.isActive)
-            .map((account) => (
-              <FilterChip
-                key={account.id}
-                label={account.name}
-                selected={accountId === account.id}
-                onPress={() => setAccountId(account.id)}
-              />
-            ))}
-        </View>
+        <EntryOptions label="Situação" value={status} onChange={next=>setStatus(suggestedEntryStatus(next,brDateToIso(date) ?? todayIsoDate(),todayIsoDate()))} options={[
+          { id: 'paid', label: entryPaidLabel(type), icon: 'checkmark-circle-outline', tone: 'income' },
+          { id: 'pending', label: type === 'expense' ? 'A pagar' : 'A receber', icon: 'time-outline' },
+        ]} />
 
-        <SectionTitle title="Situação" />
-        <View style={styles.chips}>
-          <FilterChip
-            label="Efetivado"
-            selected={status === 'paid'}
-            onPress={() => setStatus('paid')}
+        <DetailDisclosure title="Mais opções">
+          <FormTextInput
+            label="Observação (opcional)"
+            maxLength={250}
+            multiline
+            numberOfLines={3}
+            onChangeText={setNotes}
+            style={styles.notes}
+            value={notes}
           />
-          <FilterChip
-            label="Pendente"
-            selected={status === 'pending'}
-            onPress={() => setStatus('pending')}
-          />
-        </View>
 
-        <FormTextInput
-          label="Observação (opcional)"
-          maxLength={250}
-          multiline
-          numberOfLines={3}
-          onChangeText={setNotes}
-          style={styles.notes}
-          value={notes}
-        />
-
-        <View style={styles.actions}>
-          <AppButton title="Salvar alterações" onPress={save} fullWidth />
-          <AppButton
-            title="Cancelar"
-            variant="ghost"
-            onPress={onRequestClose}
-            fullWidth
-          />
-        </View>
-      </KeyboardAwareScrollView>
-    </AppModal>
+        </DetailDisclosure>
+    </FinancialFormSheet>
   );
 }
 
 const styles = StyleSheet.create({
-  actions: {
-    gap: 10,
-    paddingBottom: 4,
-  },
-  chips: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: 8,
-    marginBottom: 18,
-  },
   description: {
     marginBottom: 18,
-  },
-  handle: {
-    alignSelf: 'center',
-    borderRadius: 999,
-    height: 4,
-    marginBottom: 16,
-    width: 46,
   },
   notes: {
     minHeight: 88,
     textAlignVertical: 'top',
-  },
-  title: {
-    marginBottom: 6,
   },
 });

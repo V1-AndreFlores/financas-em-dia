@@ -5,7 +5,7 @@ import type {
   TransactionType,
 } from '../../domain/entities/Transaction';
 import { createId } from './createId';
-import { addDaysToIso, addMonthsToIso, addYearsToIso } from './date';
+import { addDaysToIso, addMonthsToIso, addYearsToIso, parseIsoDate, toIsoDate } from './date';
 
 interface BaseTransactionInput {
   type: TransactionType;
@@ -70,11 +70,34 @@ export function createSingleTransaction(
   };
 }
 
+/** Explicit month-end rule; dates are calendar days, not business days. */
+export function monthEndOccurrence(date: string, offset = 0): string {
+  const start = parseIsoDate(date);
+  if (!start || !Number.isSafeInteger(offset)) throw new Error('Informe uma data válida.');
+  return toIsoDate(new Date(start.getFullYear(), start.getMonth() + offset + 1, 0));
+}
+
+function monthEndAnchor(input: BaseTransactionInput) {
+  let offset = 0;
+  while (!monthEndOccurrence(input.date, offset).endsWith('-31')) offset++;
+  return { type: input.type, description: input.description, amountInCents: input.amountInCents,
+    accountId: input.accountId, categoryId: input.categoryId, notes: input.notes,
+    date: monthEndOccurrence(input.date, offset), anchorOccurrence: offset + 1 };
+}
+
+function validateMonthEnd(input: BaseTransactionInput, frequency: RecurrenceFrequency, monthEnd: boolean) {
+  if (monthEnd && (frequency !== 'monthly' || input.date !== monthEndOccurrence(input.date))) {
+    throw new Error('Informe o último dia do mês como data inicial.');
+  }
+}
+
 export function createRecurringTransactions(
   input: BaseTransactionInput,
   frequency: RecurrenceFrequency,
   occurrenceCount: number,
+  monthEnd = false,
 ): FinancialTransaction[] {
+  validateMonthEnd(input, frequency, monthEnd);
   const safeCount = Math.min(60, Math.max(2, occurrenceCount));
   const now = new Date().toISOString();
   const groupId = createId('recurring');
@@ -82,7 +105,7 @@ export function createRecurringTransactions(
   return Array.from({ length: safeCount }, (_, index) => ({
     ...createBaseTransaction(
       { ...input, status: index === 0 ? input.status : 'pending' },
-      addRecurrenceDate(input.date, index, frequency),
+      monthEnd ? monthEndOccurrence(input.date, index) : addRecurrenceDate(input.date, index, frequency),
       now,
     ),
     entryMode: 'recurring' as const,
@@ -100,14 +123,17 @@ export function createRecurringTransactions(
 export function createOpenEndedRecurringTransactions(
   input: BaseTransactionInput,
   frequency: RecurrenceFrequency,
+  monthEnd = false,
 ): FinancialTransaction[] {
+  validateMonthEnd(input, frequency, monthEnd);
+  const template = monthEnd ? monthEndAnchor(input) : undefined;
   const now = new Date().toISOString();
   const groupId = createId('recurring');
 
   return Array.from({ length: OPEN_ENDED_BATCH_SIZE }, (_, index) => ({
     ...createBaseTransaction(
       { ...input, status: index === 0 ? input.status : 'pending' },
-      addRecurrenceDate(input.date, index, frequency),
+      monthEnd ? monthEndOccurrence(input.date, index) : addRecurrenceDate(input.date, index, frequency),
       now,
     ),
     entryMode: 'recurring' as const,
@@ -118,8 +144,17 @@ export function createOpenEndedRecurringTransactions(
       frequency,
       isOpenEnded: true,
       seriesStartDate: input.date,
+      ...(template ? { template } : {}),
     },
   }));
+}
+
+function generationDate(transaction: FinancialTransaction): string {
+  const recurring = transaction.recurring;
+  const template = recurring?.template;
+  return recurring && template
+    ? addRecurrenceDate(template.date, recurring.current - template.anchorOccurrence, recurring.frequency)
+    : transaction.date;
 }
 
 export function extendOpenEndedRecurringTransactions(
@@ -149,7 +184,7 @@ export function extendOpenEndedRecurringTransactions(
     });
     let latest: FinancialTransaction | undefined = ordered.at(-1);
 
-    if (!latest?.recurring || latest.date >= targetDate) {
+    if (!latest?.recurring || generationDate(latest) >= targetDate) {
       return;
     }
 
@@ -160,7 +195,7 @@ export function extendOpenEndedRecurringTransactions(
 
     while (
       latest &&
-      latest.date < targetDate &&
+      generationDate(latest) < targetDate &&
       generatedForGroup < MAX_GENERATED_PER_SYNC
     ) {
       const batchStart: FinancialTransaction = latest;
@@ -171,9 +206,10 @@ export function extendOpenEndedRecurringTransactions(
         offset += 1
       ) {
         const current = (batchStart.recurring?.current ?? 0) + offset;
+        const template = batchStart.recurring?.template;
         const date = addRecurrenceDate(
-          batchStart.date,
-          offset,
+          template?.date ?? batchStart.date,
+          template ? current - template.anchorOccurrence : offset,
           batchStart.recurring?.frequency ?? 'monthly',
         );
 
@@ -191,6 +227,9 @@ export function extendOpenEndedRecurringTransactions(
 
         const next: FinancialTransaction = {
           ...batchStart,
+          ...(template ? { type: template.type, description: template.description,
+            amountInCents: template.amountInCents, categoryId: template.categoryId,
+            accountId: template.accountId, notes: template.notes } : {}),
           id: createId('transaction'),
           date,
           status: 'pending',
@@ -201,6 +240,7 @@ export function extendOpenEndedRecurringTransactions(
             current,
             total: null,
             isOpenEnded: true,
+            template: template ? { ...template } : undefined,
             excludedOccurrences:
               excludedOccurrences.size > 0
                 ? [...excludedOccurrences].sort((a, b) => a - b)

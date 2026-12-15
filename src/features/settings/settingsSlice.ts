@@ -6,6 +6,8 @@ import type {
   ThemePreference,
 } from '../../domain/entities/Settings';
 
+import { isHousingGrossIncome } from '../../domain/entities/Settings';
+
 const initialState: AppSettings = {
   theme: 'light',
   locale: 'pt-BR',
@@ -23,6 +25,9 @@ const settingsSlice = createSlice({
   reducers: {
     settingsReplaced(_state, action: PayloadAction<AppSettings>) {
       return action.payload;
+    },
+    housingGrossIncomeChanged(state, action: PayloadAction<number>) {
+      if (isHousingGrossIncome(action.payload)) state.housingGrossIncomeInCents = action.payload;
     },
     themeChanged(state, action: PayloadAction<ThemePreference>) {
       state.theme = action.payload;
@@ -54,6 +59,7 @@ const settingsSlice = createSlice({
 
 export const {
   appLockModeChanged,
+  housingGrossIncomeChanged,
   financialMonthStartDayChanged,
   notificationSettingsChanged,
   settingsReplaced,

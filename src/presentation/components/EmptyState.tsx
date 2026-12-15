@@ -14,8 +14,8 @@ export function EmptyState({ title, description }: EmptyStateProps) {
 
   return (
     <View style={styles.container}>
-      <Ionicons name="wallet-outline" size={44} color={theme.colors.muted} />
-      <AppText variant="subtitle" style={styles.title}>
+      <View style={[styles.icon, { backgroundColor: theme.colors.accentSurface }]}><Ionicons accessible={false} name="wallet-outline" size={28} color={theme.colors.primary} /></View>
+      <AppText accessibilityRole="header" variant="subtitle" style={styles.title}>
         {title}
       </AppText>
       <AppText color="muted" style={styles.description}>
@@ -29,13 +29,15 @@ const styles = StyleSheet.create({
   container: {
     alignItems: 'center',
     paddingHorizontal: 24,
-    paddingVertical: 36,
+    paddingVertical: 24,
   },
+  icon: { width: 56, height: 56, borderRadius: 16, alignItems: 'center', justifyContent: 'center' },
   description: {
     marginTop: 6,
     textAlign: 'center',
   },
   title: {
-    marginTop: 14,
+    marginTop: 12,
+    textAlign: 'center',
   },
 });

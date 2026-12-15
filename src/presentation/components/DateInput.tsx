@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import type { TextInputProps } from 'react-native';
+import type { FormTextInputProps } from './FormTextInput';
 
 import {
   formatBrDateInput,
@@ -10,6 +11,9 @@ import { FormTextInput } from './FormTextInput';
 interface DateInputProps
   extends Omit<TextInputProps, 'keyboardType' | 'maxLength' | 'onChangeText' | 'value'> {
   label: string;
+  leadingIcon?: FormTextInputProps['leadingIcon'];
+  compact?: boolean;
+  errorMessage?:string;
   value: string;
   onChangeText: (value: string) => void;
 }
@@ -20,6 +24,7 @@ export function DateInput({
   onChangeText,
   onBlur,
   placeholder = 'dd/MM/aaaa',
+  errorMessage,
   ...props
 }: DateInputProps) {
   const [hasBlurred, setHasBlurred] = useState(false);
@@ -45,7 +50,7 @@ export function DateInput({
       onChangeText={handleChangeText}
       placeholder={placeholder}
       value={value}
-      errorMessage={validationError ?? undefined}
+      errorMessage={errorMessage ?? validationError ?? undefined}
     />
   );
 }

@@ -1,12 +1,27 @@
+import { categoryPaths, categoryMatches } from '../../domain/services/categoryHierarchy';
+import { useIsFocused } from '@react-navigation/native';
+import { duplicateEntryDraft } from '../models/dailyExperience';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { Pressable, StyleSheet, TextInput, View, useWindowDimensions } from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
+import { formatCurrency } from '../../shared/utils/currency';
+import { useAppTheme } from '../theme/AppThemeProvider';
+import type { BottomTabScreenProps } from '@react-navigation/bottom-tabs';
+import type { RootTabParamList } from '../../application/navigation/AppNavigator';
+import { isoDateToBr, todayIsoDate } from '../../shared/utils/date';
+import { groupTransactionsByDate, normalizeTransactionSearch, transactionDateHeading, transactionListSummary } from '../models/transactionList';
 
+import { commitTransfer, commitTransactionBatch, deleteTransactionScope, editTransactionScope } from '../../application/store';
+import { withCardPaymentTransactions } from '../../domain/services/creditCardPayments';
+import { withIncomeTransactions } from '../../domain/services/incomeManagement';
+import { withDebtPaymentTransactions } from '../../domain/services/debtPayments';
+import { pendingInstallmentIds, type BatchOperation } from '../../domain/services/transactionBatch';
+import { planTransactionEdit } from '../../domain/services/transactionEditing';
+import { planTransactionDeletion, type TransactionDeletionScope } from '../../domain/services/transactionDeletion';
 import { useAppDispatch, useAppSelector } from '../../application/store/hooks';
 import type { FinancialTransaction } from '../../domain/entities/Transaction';
 import {
-  transactionDeleted,
   transactionStatusChanged,
-  transactionUpdated,
 } from '../../features/transactions/transactionsSlice';
 import {
   getFinancialPeriod,
@@ -17,19 +32,23 @@ import { AppActionSheet } from '../components/AppActionSheet';
 import { AppButton } from '../components/AppButton';
 import { AppCard } from '../components/AppCard';
 import { AppDialog } from '../components/AppDialog';
-import { FinancialPeriodNavigator } from '../components/FinancialPeriodNavigator';
-import { AppHeader } from '../components/AppHeader';
+import { HomeHeading } from '../components/HomeOverview';
 import { AppScreen } from '../components/AppScreen';
 import { EmptyState } from '../components/EmptyState';
-import { FilterChip } from '../components/FilterChip';
-import { FormTextInput } from '../components/FormTextInput';
+import { TransactionQuickFilters } from '../components/TransactionQuickFilters';
 import {
   defaultTransactionAdvancedFilters,
   TransactionFiltersModal,
   type TransactionAdvancedFilters,
 } from '../components/TransactionFiltersModal';
 import { TransactionFormModal } from '../components/TransactionFormModal';
+import { TransactionBatchModal, type BatchSession } from '../components/TransactionBatchModal';
+import { AppText } from '../components/AppText';
+import { MoneyValue } from '../components/MoneyValue';
 import { TransactionRow } from '../components/TransactionRow';
+
+import { TransferFormModal, type TransferSession } from '../components/TransferFormModal';
+import type { TransferOperation } from '../../domain/services/transferManagement';
 
 const MODAL_TRANSITION_DELAY = 190;
 
@@ -38,14 +57,28 @@ interface FeedbackDialogState {
   message: string;
 }
 
-export function TransactionsScreen() {
+export function TransactionsScreen({ navigation, route }: BottomTabScreenProps<RootTabParamList, 'Lancamentos'>) {
   const dispatch = useAppDispatch();
+  const focused = useIsFocused();
+  const { theme } = useAppTheme();
+  const { width, fontScale } = useWindowDimensions();
+  const compact = width / Math.max(1, fontScale) >= 365;
+  const [searchFocused, setSearchFocused] = useState(false);
   const accounts = useAppSelector((state) => state.accounts?.items ?? []);
   const categories = useAppSelector((state) => state.categories?.items ?? []);
   const transactions = useAppSelector((state) => state.transactions?.items ?? []);
+  const debts = useAppSelector(state => state.debts.items);
+  const incomeRecords = useAppSelector(state => state.income.items);
+  const payments = useAppSelector(state => state.creditCardPayments.items);
+  const cards = useAppSelector(state => state.creditCards.items);
+  const cashMovements = useMemo(() => withIncomeTransactions(withDebtPaymentTransactions(withCardPaymentTransactions(transactions, payments, cards), debts), incomeRecords, categories), [transactions, payments, cards, debts, incomeRecords, categories]);
   const startDay = useAppSelector((state) => state.settings.financialMonthStartDay);
   const monthOffset = useAppSelector((state) => state.financialPeriod.monthOffset);
 
+  const [transferSession, setTransferSession] = useState<TransferSession | null>(null);
+  const [selectionMode, setSelectionMode] = useState(false);
+  const [selectedIds, setSelectedIds] = useState<string[]>([]);
+  const [batchSession, setBatchSession] = useState<BatchSession | null>(null);
   const [search, setSearch] = useState('');
   const [filters, setFilters] = useState<TransactionAdvancedFilters>(
     defaultTransactionAdvancedFilters,
@@ -55,8 +88,17 @@ export function TransactionsScreen() {
     useState<FinancialTransaction | null>(null);
   const [editTransaction, setEditTransaction] =
     useState<FinancialTransaction | null>(null);
+  const [editDraft, setEditDraft] = useState<FinancialTransaction | null>(null);
+  const [editScope, setEditScope] = useState<TransactionDeletionScope | null>(null);
+  const [editing, setEditing] = useState(false);
+  const editBusy = useRef(false);
+  const editExpected = useRef<{ items: typeof transactions; accounts: typeof accounts; categories: typeof categories } | null>(null);
   const [deleteTransaction, setDeleteTransaction] =
     useState<FinancialTransaction | null>(null);
+  const [deletionScope, setDeletionScope] = useState<TransactionDeletionScope | null>(null);
+  const [deleting, setDeleting] = useState(false);
+  const deletionBusy = useRef(false);
+  const deletionExpectedItems = useRef<FinancialTransaction[] | null>(null);
   const [feedbackDialog, setFeedbackDialog] =
     useState<FeedbackDialogState | null>(null);
   const transitionTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -76,7 +118,7 @@ export function TransactionsScreen() {
   );
 
   const categoryMap = useMemo(
-    () => new Map(categories.map((category) => [category.id, category.name])),
+    () => categoryPaths(categories),
     [categories],
   );
   const accountMap = useMemo(
@@ -85,9 +127,9 @@ export function TransactionsScreen() {
   );
 
   const filteredTransactions = useMemo(() => {
-    const normalizedSearch = search.trim().toLocaleLowerCase('pt-BR');
+    const normalizedSearch = normalizeTransactionSearch(search);
 
-    return [...transactions]
+    return [...cashMovements]
       .filter((transaction) => {
         if (filters.periodScope === 'cycle') {
           return isDateInPeriod(transaction.date, period);
@@ -106,14 +148,14 @@ export function TransactionsScreen() {
 
         return true;
       })
-      .filter((transaction) => filters.type === 'all' || transaction.type === filters.type)
+      .filter((transaction) => filters.type === 'all' || (filters.type === 'transfer' ? !!transaction.transferId : !transaction.transferId && transaction.type === filters.type))
       .filter(
         (transaction) =>
           filters.status === 'all' || transaction.status === filters.status,
       )
       .filter(
         (transaction) =>
-          filters.categoryId === null || transaction.categoryId === filters.categoryId,
+          filters.categoryId === null || categoryMatches(categories,transaction.categoryId,filters.categoryId),
       )
       .filter(
         (transaction) =>
@@ -133,9 +175,7 @@ export function TransactionsScreen() {
         const categoryName = categoryMap.get(transaction.categoryId) ?? '';
         const accountName = accountMap.get(transaction.accountId) ?? '';
         const searchableValue =
-          `${transaction.description} ${categoryName} ${accountName} ${transaction.notes ?? ''}`.toLocaleLowerCase(
-            'pt-BR',
-          );
+          normalizeTransactionSearch(`${transaction.description} ${categoryName} ${accountName} ${transaction.notes ?? ''}`);
 
         return searchableValue.includes(normalizedSearch);
       })
@@ -143,7 +183,60 @@ export function TransactionsScreen() {
         const byDate = b.date.localeCompare(a.date);
         return byDate !== 0 ? byDate : b.createdAt.localeCompare(a.createdAt);
       });
-  }, [accountMap, categoryMap, filters, period, search, transactions]);
+  }, [accountMap, categoryMap, categories, filters, period, search, cashMovements]);
+
+  useEffect(() => {
+    const id = route.params?.transactionId;
+    if (!focused || !id) return;
+    navigation.setParams({ transactionId: undefined });
+    if (selectedTransaction || editTransaction || editDraft || deleteTransaction || batchSession || transferSession || filtersVisible || feedbackDialog || transitionTimer.current) return;
+    const item = transactions.find(t => t.id === id);
+    if (item && !item.transferId) { setSelectionMode(false); setSelectedIds([]); setSelectedTransaction(item); }
+    else setFeedbackDialog({ title: 'Registro indisponível', message: 'O lançamento não está mais disponível nesta lista.' });
+  }, [focused, route.params?.transactionId, navigation, transactions, selectedTransaction, editTransaction, editDraft, deleteTransaction, batchSession, transferSession, filtersVisible, feedbackDialog]);
+
+  const groupedTransactions = useMemo(() => groupTransactionsByDate(filteredTransactions), [filteredTransactions]);
+
+  const summary = useMemo(() => transactionListSummary(filteredTransactions), [filteredTransactions]);
+
+  // A seleção não atravessa mudanças de filtro, ciclo ou revisão dos lançamentos.
+  useEffect(() => { setSelectedIds([]); }, [search, filters, monthOffset, startDay, transactions, accounts, categories, payments, incomeRecords]);
+  const selectableTransactions = filteredTransactions.filter(item => !item.transferId && !item.cardPaymentId && !item.debtPaymentId && !item.incomeReceiptId);
+  const visibleIds = new Set(selectableTransactions.map(item => item.id));
+  const visibleSelection = selectedIds.filter(id => visibleIds.has(id));
+  const selectedSet = new Set(visibleSelection);
+  const closeSelection = () => { setSelectionMode(false); setSelectedIds([]); };
+  const openBatch = () => {
+    if (visibleSelection.length) setBatchSession({ ids: visibleSelection, items: transactions, accounts, categories });
+  };
+  const openPayoff = () => {
+    if (!selectedTransaction) return;
+    const ids = pendingInstallmentIds(transactions, selectedTransaction.id);
+    if (!ids.length) return;
+    const session = { ids, items: transactions, accounts, categories, payoff: true };
+    setSelectedTransaction(null);
+    transitionTimer.current = setTimeout(() => { setBatchSession(session); transitionTimer.current = null; }, MODAL_TRANSITION_DELAY);
+  };
+  const confirmBatch = async (operation: BatchOperation) => {
+    if (!batchSession) return;
+    const result = await commitTransactionBatch(batchSession.ids, operation, batchSession.items, batchSession.accounts, batchSession.categories);
+    setBatchSession(null);
+    closeSelection();
+    transitionTimer.current = setTimeout(() => {
+      setFeedbackDialog({ title: 'Operação concluída', message: `${result.affectedCount} lançamento(s) processados.${result.warnings ? ' Os lembretes não puderam ser sincronizados.' : ''}` });
+      transitionTimer.current = null;
+    }, MODAL_TRANSITION_DELAY);
+  };
+
+  const confirmTransfer = async (operation: TransferOperation) => {
+    if (!transferSession) return;
+    const result = await commitTransfer(operation, transferSession.items, transferSession.accounts);
+    setTransferSession(null);
+    transitionTimer.current = setTimeout(() => {
+      setFeedbackDialog({ title: 'Transferência concluída', message: `As duas movimentações foram processadas.${result.warnings ? ' Os lembretes não puderam ser sincronizados.' : ''}` });
+      transitionTimer.current = null;
+    }, MODAL_TRANSITION_DELAY);
+  };
 
   const activeFilterCount = [
     filters.periodScope !== 'cycle',
@@ -160,6 +253,11 @@ export function TransactionsScreen() {
       return;
     }
 
+    if (selectedTransaction.status !== 'paid' && selectedTransaction.date > todayIsoDate()) {
+      setSelectedTransaction(null);
+      setFeedbackDialog({ title: 'Data futura', message: 'Para confirmar o pagamento ou recebimento, ajuste a data para o dia em que aconteceu.' });
+      return;
+    }
     dispatch(
       transactionStatusChanged({
         id: selectedTransaction.id,
@@ -174,7 +272,9 @@ export function TransactionsScreen() {
       return;
     }
 
-    const transaction = selectedTransaction;
+    const transaction = transactions.find((item) => item.id === selectedTransaction.id);
+    if (!transaction) { setSelectedTransaction(null); return; }
+    editExpected.current = { items: transactions, accounts, categories };
     setSelectedTransaction(null);
     transitionTimer.current = setTimeout(() => {
       setEditTransaction(transaction);
@@ -190,97 +290,178 @@ export function TransactionsScreen() {
     const transaction = selectedTransaction;
     setSelectedTransaction(null);
     transitionTimer.current = setTimeout(() => {
+      setDeletionScope(null);
       setDeleteTransaction(transaction);
       transitionTimer.current = null;
     }, MODAL_TRANSITION_DELAY);
   };
 
-  const confirmDelete = () => {
-    if (!deleteTransaction) {
-      return;
-    }
-
-    dispatch(transactionDeleted(deleteTransaction.id));
+  const linkedDeletion = !!(deleteTransaction?.recurring || deleteTransaction?.installment);
+  const deletionOptions = useMemo(() => {
+    if (!deleteTransaction) return [];
+    const scopes: TransactionDeletionScope[] = linkedDeletion ? ['single', 'following', 'all'] : ['single'];
+    return scopes.flatMap((scope) => {
+      try {
+        const plan = planTransactionDeletion(transactions, deleteTransaction.id, scope);
+        return [{ scope, plan }];
+      } catch {
+        return [];
+      }
+    });
+  }, [deleteTransaction, linkedDeletion, transactions]);
+  const chosenDeletion = deletionOptions.find((option) => option.scope === deletionScope);
+  const closeDeletion = () => {
+    if (deletionBusy.current) return;
     setDeleteTransaction(null);
+    setDeletionScope(null);
+  };
+  const confirmDelete = async () => {
+    if (!deleteTransaction || !chosenDeletion || !deletionExpectedItems.current || deletionBusy.current) return;
+    deletionBusy.current = true;
+    setDeleting(true);
+    try {
+      const result = await deleteTransactionScope(deleteTransaction.id, chosenDeletion.scope, deletionExpectedItems.current);
+      setDeleteTransaction(null);
+      setDeletionScope(null);
+      setFeedbackDialog({ title: 'Operação concluída', message:
+        `${result.deletedCount} lançamento(s) excluído(s).${result.endsRecurrence ? ' Recorrência encerrada.' : ''}${result.warnings ? ' Os lembretes não puderam ser sincronizados.' : ''}` });
+    } catch {
+      setDeleteTransaction(null);
+      setDeletionScope(null);
+      setFeedbackDialog({ title: 'Não foi possível excluir', message: 'A exclusão não foi confirmada. Revise os dados e tente novamente.' });
+    } finally {
+      deletionBusy.current = false;
+      setDeleting(false);
+    }
   };
 
   const saveEditedTransaction = (transaction: FinancialTransaction) => {
-    dispatch(transactionUpdated(transaction));
     setEditTransaction(null);
-    setFeedbackDialog({
-      title: 'Lançamento atualizado',
-      message: 'As alterações foram salvas no dispositivo.',
+    setEditScope(null);
+    transitionTimer.current = setTimeout(() => {
+      setEditDraft(transaction);
+      transitionTimer.current = null;
+    }, MODAL_TRANSITION_DELAY);
+  };
+  const editOptions = useMemo(() => {
+    if (!editDraft || !editExpected.current) return [];
+    const expected = editExpected.current;
+    const linked = !!(editDraft.recurring || editDraft.installment);
+    const scopes: TransactionDeletionScope[] = linked ? ['single', 'following', 'all'] : ['single'];
+    return scopes.map((scope) => {
+      try {
+        const plan = planTransactionEdit(expected.items, editDraft, scope, expected.accounts, expected.categories);
+        return { scope, plan, error: undefined };
+      } catch (error) {
+        return { scope, plan: undefined, error: error instanceof Error ? error.message : 'Alteração inválida.' };
+      }
     });
+  }, [editDraft]);
+  const chosenEdit = editOptions.find((option) => option.scope === editScope);
+  const closeEdit = () => {
+    if (editBusy.current) return;
+    setEditDraft(null);
+    setEditScope(null);
+  };
+  const confirmEdit = async () => {
+    const expected = editExpected.current;
+    if (!editDraft || !chosenEdit?.plan || !expected || editBusy.current) return;
+    editBusy.current = true;
+    setEditing(true);
+    let feedback: FeedbackDialogState;
+    try {
+      const result = await editTransactionScope(editDraft, chosenEdit.scope, expected.items, expected.accounts, expected.categories);
+      feedback = { title: 'Alterações salvas', message: `${result.editedCount} lançamento(s) atualizado(s).${result.updatesFuture ? ' O modelo das próximas ocorrências também foi atualizado.' : ''}${result.warnings ? ' Os lembretes não puderam ser sincronizados.' : ''}` };
+    } catch (error) {
+      feedback = { title: 'Não foi possível salvar', message: error instanceof Error && error.message === 'Os dados mudaram. Revise a operação e tente novamente.' ? error.message : 'As alterações não foram confirmadas. Revise os dados e tente novamente.' };
+    } finally {
+      editBusy.current = false;
+      setEditing(false);
+      setEditDraft(null);
+      setEditScope(null);
+    }
+    transitionTimer.current = setTimeout(() => {
+      setFeedbackDialog(feedback);
+      transitionTimer.current = null;
+    }, MODAL_TRANSITION_DELAY);
   };
 
   return (
     <>
-      <AppScreen>
-        <AppHeader
-          title="Lançamentos"
-          subtitle="Consulte, filtre, edite e atualize suas movimentações."
-        />
-
-        <FinancialPeriodNavigator />
-
-        <FormTextInput
-          label="Pesquisar"
-          onChangeText={setSearch}
-          placeholder="Descrição, observação, categoria ou conta"
-          value={search}
-        />
-
-        <View style={styles.filters}>
-          <FilterChip
-            label="Todos"
-            selected={filters.type === 'all'}
-            onPress={() => setFilters((current) => ({ ...current, type: 'all' }))}
-          />
-          <FilterChip
-            label="Despesas"
-            selected={filters.type === 'expense'}
-            onPress={() => setFilters((current) => ({ ...current, type: 'expense' }))}
-          />
-          <FilterChip
-            label="Receitas"
-            selected={filters.type === 'income'}
-            onPress={() => setFilters((current) => ({ ...current, type: 'income' }))}
-          />
+      <AppScreen contentContainerStyle={styles.screen}>
+        {filters.periodScope === 'cycle' ? <HomeHeading title="Registros"/> : <>
+          <View style={styles.brand}>
+            <Ionicons name="stats-chart" size={24} color={theme.colors.primary}/>
+            <AppText style={styles.brandText}>Finanças em Dia</AppText>
+          </View>
+          <AppText accessibilityRole="header" variant="title">Registros</AppText>
+          <Pressable accessibilityRole="button" accessibilityLabel="Alterar período dos lançamentos" onPress={() => setFiltersVisible(true)} style={[styles.scope, { backgroundColor: theme.colors.surface, borderColor: theme.colors.border }]}>
+            <Ionicons name="calendar-outline" size={20} color={theme.colors.primary}/>
+            <AppText style={styles.scopeLabel}>{filters.periodScope === 'all' ? 'Todos os períodos' : `${isoDateToBr(filters.customStartDate ?? period.start)} a ${isoDateToBr(filters.customEndDate ?? period.end)}`}</AppText>
+            <Ionicons name="chevron-down" size={18} color={theme.colors.primary}/>
+          </Pressable>
+        </>}
+        <View style={[styles.search, { backgroundColor: theme.colors.surface, borderColor: searchFocused ? theme.colors.primary : theme.colors.inputBorder }]}>
+          <Ionicons name="search-outline" size={23} color={theme.colors.muted}/>
+          <TextInput accessibilityLabel="Buscar lançamento" autoCapitalize="none" autoCorrect={false} placeholder="Buscar lançamento" placeholderTextColor={theme.colors.muted} value={search} onChangeText={setSearch} onFocus={() => setSearchFocused(true)} onBlur={() => setSearchFocused(false)} style={[styles.searchInput, { color: theme.colors.text }]}/>
+          {!!search && <Pressable accessibilityRole="button" accessibilityLabel="Limpar pesquisa" onPress={() => setSearch('')} style={styles.clearSearch}><Ionicons name="close-circle-outline" size={22} color={theme.colors.muted}/></Pressable>}
         </View>
+
+        <TransactionQuickFilters filters={filters} onChange={next => setFilters(current => ({ ...current, ...next }))} />
 
         <View style={styles.filterActions}>
-          <AppButton
-            title={`Filtros avançados${activeFilterCount > 0 ? ` (${activeFilterCount})` : ''}`}
-            variant="secondary"
-            onPress={() => setFiltersVisible(true)}
-          />
-          {activeFilterCount > 0 ? (
-            <AppButton
-              title="Limpar"
-              variant="ghost"
-              onPress={() => setFilters(defaultTransactionAdvancedFilters)}
-            />
-          ) : null}
+          <Pressable accessibilityRole="button" onPress={() => setFiltersVisible(true)} style={styles.toolbarAction}>
+            <Ionicons name="options-outline" size={19} color={theme.colors.primary}/><AppText color="primary" style={styles.toolbarText}>Filtros{activeFilterCount > 0 ? ` (${activeFilterCount})` : ''}</AppText>
+          </Pressable>
+          {activeFilterCount > 0 && <Pressable accessibilityRole="button" onPress={() => setFilters(defaultTransactionAdvancedFilters)} style={styles.toolbarAction}><AppText color="primary" style={styles.toolbarText}>Limpar filtros</AppText></Pressable>}
+          <Pressable accessibilityRole="button" accessibilityState={{ disabled: !selectionMode && !selectableTransactions.length }} disabled={!selectionMode && !selectableTransactions.length} onPress={() => selectionMode ? closeSelection() : setSelectionMode(true)} style={[styles.toolbarAction, { opacity: !selectionMode && !selectableTransactions.length ? 0.5 : 1 }]}>
+            <Ionicons name={selectionMode ? 'close-outline' : 'checkbox-outline'} size={19} color={theme.colors.primary}/><AppText color="primary" style={styles.toolbarText}>{selectionMode ? 'Cancelar seleção' : 'Selecionar'}</AppText>
+          </Pressable>
         </View>
-
-        <AppCard>
-          {filteredTransactions.length === 0 ? (
-            <EmptyState
-              title="Nenhum resultado"
-              description="Altere os filtros, navegue para outro ciclo ou registre um novo lançamento."
-            />
-          ) : (
-            filteredTransactions.map((transaction) => (
-              <TransactionRow
-                key={transaction.id}
-                transaction={transaction}
-                categoryName={categoryMap.get(transaction.categoryId) ?? 'Sem categoria'}
-                accountName={accountMap.get(transaction.accountId) ?? 'Conta removida'}
-                onPress={() => setSelectedTransaction(transaction)}
-              />
-            ))
-          )}
+        {selectionMode && <AppCard style={styles.selection}>
+          <AppText style={styles.summaryTitle}>{visibleSelection.length} de {selectableTransactions.length} editáveis selecionados</AppText>
+          <View style={[styles.selectionActions, !compact && styles.metricsStacked]}>
+          <AppButton title={visibleSelection.length === selectableTransactions.length && selectableTransactions.length > 0 ? 'Desmarcar todos' : 'Selecionar todos'} accessibilityLabel={visibleSelection.length === selectableTransactions.length && selectableTransactions.length > 0 ? 'Desmarcar todos' : 'Selecionar todos os registros filtrados editáveis'} style={styles.selectionButton} variant="secondary" disabled={!selectableTransactions.length} onPress={() => setSelectedIds(visibleSelection.length === selectableTransactions.length ? [] : selectableTransactions.map(item => item.id))}/>
+          <AppButton title="Operações em massa" style={styles.selectionButton} disabled={!visibleSelection.length} onPress={openBatch}/>
+          </View>
+        </AppCard>}
+        <AppCard style={styles.summary}>
+          <View style={styles.summaryHeading}>
+            <AppText style={styles.summaryTitle}>Resumo dos registros</AppText>
+            <AppText variant="caption" color="muted">{filteredTransactions.length} {filteredTransactions.length === 1 ? 'registro' : 'registros'}</AppText>
+          </View>
+          <View style={[styles.metrics, !compact && styles.metricsStacked]}>
+            <View style={styles.metric}><View style={[styles.metricIcon, { backgroundColor: `${theme.colors.income}18` }]}><Ionicons name="arrow-up-outline" size={19} color={theme.colors.income}/></View><View style={styles.metricText}><AppText variant="caption" color="muted">Receitas</AppText><MoneyValue color="income" style={styles.metricValue} value={formatCurrency(summary.income)} /></View></View>
+            <View style={styles.metric}><View style={[styles.metricIcon, { backgroundColor: `${theme.colors.expense}18` }]}><Ionicons name="arrow-down-outline" size={19} color={theme.colors.expense}/></View><View style={styles.metricText}><AppText variant="caption" color="muted">Despesas</AppText><MoneyValue color="expense" style={styles.metricValue} value={formatCurrency(summary.expense)} /></View></View>
+          </View>
+          <AppText variant="caption" color="muted">Pagos, recebidos e pendentes do filtro. Inclui benefícios; sem transferências.</AppText>
         </AppCard>
+        {filteredTransactions.length === 0 ? <AppCard>
+          <EmptyState title="Nenhum resultado" description="Altere os filtros ou registre um novo lançamento." />
+          <AppButton title="Novo lançamento" variant="secondary" disabled={selectionMode} onPress={() => navigation.navigate('Adicionar')}/>
+        </AppCard> : groupedTransactions.map(group => {
+          const dateHeading = transactionDateHeading(group.date);
+          return <View key={group.date} style={styles.dateGroup}>
+          <View style={styles.dateHeading}>
+            <Ionicons name="calendar-outline" color={theme.colors.primary} size={20}/>
+            <AppText style={styles.dateLabel} accessibilityRole="header">{dateHeading.label}</AppText>
+            {!!dateHeading.weekday && <AppText variant="caption" color="muted" style={styles.weekday}>{dateHeading.weekday}</AppText>}
+          </View>
+          <View style={styles.rows}>
+            {group.items.map(transaction => (
+              <TransactionRow
+                key={(transaction.cardPaymentId || transaction.debtPaymentId || transaction.incomeReceiptId) ? `payment:${transaction.id}` : `ordinary:${transaction.id}`}
+                transaction={transaction}
+                groupedByDate
+                card
+                category={categories.find(c=>c.id===transaction.categoryId)} parentCategory={categories.find(c=>c.id===categories.find(x=>x.id===transaction.categoryId)?.parentId)} categoryName={categoryMap.get(transaction.categoryId) ?? 'Sem categoria'}
+                accountName={accountMap.get(transaction.accountId) ?? 'Conta removida'}
+                selected={selectionMode && !transaction.transferId && !transaction.cardPaymentId && !transaction.debtPaymentId && !transaction.incomeReceiptId ? selectedSet.has(transaction.id) : undefined}
+                onPress={(transaction.cardPaymentId || transaction.debtPaymentId || transaction.incomeReceiptId) ? undefined : transaction.transferId ? (selectionMode ? undefined : () => setTransferSession({ items: transactions, accounts, transferId: transaction.transferId })) : () => selectionMode ? setSelectedIds(current => current.includes(transaction.id) ? current.filter(id => id !== transaction.id) : [...current, transaction.id]) : setSelectedTransaction(transaction)}
+              />
+            ))}
+          </View>
+        </View>; })}
       </AppScreen>
 
       <AppActionSheet
@@ -301,10 +482,20 @@ export function TransactionsScreen() {
             title:
               selectedTransaction?.status === 'paid'
                 ? 'Marcar como pendente'
-                : 'Marcar como efetivado',
+                : selectedTransaction?.type === 'income' ? 'Confirmar recebimento' : 'Confirmar pagamento',
             variant: 'secondary',
             onPress: changeSelectedStatus,
           },
+          ...(selectedTransaction && duplicateEntryDraft(selectedTransaction) ? [{
+            title: 'Duplicar lançamento', variant: 'secondary' as const, onPress: () => {
+              const id = selectedTransaction.id;
+              setSelectedTransaction(null);
+              transitionTimer.current = setTimeout(() => { navigation.navigate('Adicionar', { duplicateId: id }); transitionTimer.current = null; }, MODAL_TRANSITION_DELAY);
+            },
+          }] : []),
+          ...(selectedTransaction && pendingInstallmentIds(transactions, selectedTransaction.id).length ? [{
+            title: 'Quitar parcelamento', variant: 'secondary' as const, onPress: openPayoff,
+          }] : []),
           {
             title: 'Excluir lançamento',
             variant: 'danger',
@@ -314,6 +505,10 @@ export function TransactionsScreen() {
         onRequestClose={() => setSelectedTransaction(null)}
       />
 
+      {transferSession && <TransferFormModal session={transferSession} onClose={() => setTransferSession(null)} onCommit={confirmTransfer} />}
+
+      {batchSession && <TransactionBatchModal session={batchSession} onClose={() => setBatchSession(null)} onCommit={confirmBatch} />}
+
       <TransactionFormModal
         visible={editTransaction !== null}
         transaction={editTransaction}
@@ -322,6 +517,28 @@ export function TransactionsScreen() {
         onRequestClose={() => setEditTransaction(null)}
         onSave={saveEditedTransaction}
         onValidationError={(title, message) => setFeedbackDialog({ title, message })}
+      />
+
+      <AppDialog
+        visible={editDraft !== null}
+        title={editScope ? 'Confirmar alterações?' : 'Aplicar alterações a quais lançamentos?'}
+        message={editScope
+          ? chosenEdit?.error ?? (chosenEdit?.plan
+            ? `${chosenEdit.plan.editedCount} lançamento(s) serão alterados. ${chosenEdit.plan.preservedPaidCount ? `${chosenEdit.plan.preservedPaidCount} registro(s) pagos ou recebidos serão preservados. ` : ''}${chosenEdit.plan.updatesFuture ? 'As próximas ocorrências também usarão o novo modelo. ' : ''}${editScope !== 'single' ? 'Somente os campos modificados serão replicados. Se a data mudou, os vencimentos serão recalculados pela posição na série.' : ''}`
+            : 'Operação indisponível.')
+          : 'A edição coletiva preserva os pagos ou recebidos e replica somente os campos alterados, inclusive em outros ciclos. A situação só pode ser modificada individualmente.'}
+        onRequestClose={closeEdit}
+        actions={editScope ? [
+          { title: editing ? 'Salvando...' : 'Confirmar alterações', disabled: editing || !chosenEdit?.plan || (!chosenEdit.plan.editedCount && !chosenEdit.plan.updatesFuture), onPress: confirmEdit },
+          { title: 'Voltar', variant: 'ghost', disabled: editing, onPress: () => setEditScope(null) },
+        ] : [
+          ...editOptions.map(({ scope }) => ({
+            title: scope === 'single' ? 'Somente este lançamento' : scope === 'following' ? 'Este e seguintes pendentes' : 'Todos os pendentes vinculados',
+            variant: 'secondary' as const,
+            onPress: () => setEditScope(scope),
+          })),
+          { title: 'Cancelar', variant: 'ghost', onPress: closeEdit },
+        ]}
       />
 
       <TransactionFiltersModal
@@ -340,24 +557,27 @@ export function TransactionsScreen() {
 
       <AppDialog
         visible={deleteTransaction !== null}
-        title="Excluir lançamento?"
-        message={
-          deleteTransaction
-            ? `O lançamento “${deleteTransaction.description}” será removido somente nesta ocorrência. Esta ação não pode ser desfeita.`
-            : undefined
-        }
-        onRequestClose={() => setDeleteTransaction(null)}
-        actions={[
-          {
-            title: 'Excluir definitivamente',
-            variant: 'danger',
-            onPress: confirmDelete,
-          },
-          {
-            title: 'Cancelar',
-            variant: 'ghost',
-            onPress: () => setDeleteTransaction(null),
-          },
+        title={deletionScope ? 'Confirmar exclusão?' : 'Excluir lançamento?'}
+        message={deletionScope && chosenDeletion
+          ? `Serão excluídos ${chosenDeletion.plan.deletedCount} lançamento(s). ${chosenDeletion.plan.preservedPaidCount > 0 ? `${chosenDeletion.plan.preservedPaidCount} registro(s) pagos ou recebidos serão mantidos. ` : ''}${chosenDeletion.plan.endsRecurrence ? 'A recorrência será encerrada e não gerará novos lançamentos. ' : ''}Esta ação não pode ser desfeita.`
+          : linkedDeletion
+            ? 'As opções coletivas preservam os pagos ou recebidos, incluem outros ciclos e encerram recorrências sem término. Para excluir a última ocorrência de uma série aberta, encerre-a primeiro.'
+            : 'Somente este lançamento será removido.'}
+        onRequestClose={closeDeletion}
+        actions={deletionScope ? [
+          { title: deleting ? 'Excluindo...' : 'Confirmar exclusão', variant: 'danger', disabled: deleting || !chosenDeletion, onPress: confirmDelete },
+          { title: 'Voltar', variant: 'ghost', disabled: deleting, onPress: () => setDeletionScope(null) },
+        ] : [
+          ...deletionOptions.map(({ scope, plan }) => ({
+            title: scope === 'single' ? 'Somente esta ocorrência' : scope === 'following' ? 'Esta e seguintes pendentes' : 'Todas as pendentes',
+            variant: 'secondary' as const,
+            disabled: !plan.deletedCount && !plan.endsRecurrence,
+            onPress: () => {
+              deletionExpectedItems.current = transactions;
+              setDeletionScope(scope);
+            },
+          })),
+          { title: 'Cancelar', variant: 'ghost', onPress: closeDeletion },
         ]}
       />
 
@@ -378,16 +598,32 @@ export function TransactionsScreen() {
 }
 
 const styles = StyleSheet.create({
-  filterActions: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: 8,
-    marginBottom: 16,
-  },
-  filters: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: 8,
-    marginBottom: 12,
-  },
+  screen: { gap: 8 },
+  brand: { flexDirection: 'row', alignItems: 'center', gap: 7 },
+  brandText: { fontSize: 17, fontWeight: '700' },
+  scope: { flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 48, paddingHorizontal: 12, borderWidth: 1, borderRadius: 12 },
+  scopeLabel: { flex: 1, fontWeight: '600' },
+  search: { flexDirection: 'row', alignItems: 'center', gap: 10, borderWidth: 1, borderRadius: 13, paddingHorizontal: 12, minHeight: 48 },
+  searchInput: { flex: 1, minWidth: 0, minHeight: 48, fontSize: 16, paddingVertical: 10 },
+  clearSearch: { width: 44, minHeight: 44, alignItems: 'center', justifyContent: 'center' },
+  filterActions: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 8 },
+  toolbarAction: { flexDirection: 'row', alignItems: 'center', gap: 5, minHeight: 44, paddingHorizontal: 6 },
+  toolbarText: { fontSize: 14, fontWeight: '600' },
+  selection: { gap: 6, padding: 12 },
+  selectionActions: { flexDirection: 'row', gap: 6 },
+  selectionButton: { flex: 1, paddingHorizontal: 8 },
+  summary: { padding: 10, gap: 4 },
+  summaryHeading: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 4 },
+  summaryTitle: { fontWeight: '700' },
+  metrics: { flexDirection: 'row', gap: 8 },
+  metricsStacked: { flexDirection: 'column' },
+  metric: { flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', gap: 7 },
+  metricIcon: { width: 32, height: 32, borderRadius: 16, alignItems: 'center', justifyContent: 'center' },
+  metricText: { flex: 1, minWidth: 0 },
+  metricValue: { fontSize: 16, fontWeight: '700', fontVariant: ['tabular-nums'] },
+  dateGroup: { gap: 7, marginTop: 3 },
+  dateHeading: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 6 },
+  dateLabel: { fontSize: 15, fontWeight: '700', flexShrink: 1 },
+  weekday: { marginLeft: 'auto' },
+  rows: { gap: 7 },
 });

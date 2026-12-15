@@ -1,23 +1,29 @@
+import type { ComponentProps } from 'react';
+import { Ionicons } from '@expo/vector-icons';
 import { Pressable, StyleSheet } from 'react-native';
 
 import { AppText } from './AppText';
 import { useAppTheme } from '../theme/AppThemeProvider';
+import { designTokens } from '../theme/designTokens';
 
 interface FilterChipProps {
   label: string;
+  icon?: ComponentProps<typeof Ionicons>['name'];
   selected: boolean;
   onPress: () => void;
 }
 
-export function FilterChip({ label, selected, onPress }: FilterChipProps) {
+export function FilterChip({ label, icon, selected, onPress }: FilterChipProps) {
   const { theme } = useAppTheme();
 
   return (
     <Pressable
       accessibilityRole="button"
+      accessibilityState={{ selected }}
       onPress={onPress}
       style={({ pressed }) => [
         styles.chip,
+        icon && styles.withIcon,
         {
           backgroundColor: selected
             ? theme.colors.primary
@@ -27,10 +33,11 @@ export function FilterChip({ label, selected, onPress }: FilterChipProps) {
         },
       ]}
     >
+      {icon && <Ionicons name={icon} size={17} color={selected ? theme.colors.onPrimary : theme.colors.primary} />}
       <AppText
         variant="caption"
         style={{
-          color: selected ? theme.colors.white : theme.colors.text,
+          color: selected ? theme.colors.onPrimary : theme.colors.text,
           fontWeight: '600',
         }}
       >
@@ -41,10 +48,13 @@ export function FilterChip({ label, selected, onPress }: FilterChipProps) {
 }
 
 const styles = StyleSheet.create({
+  withIcon: { flexDirection: 'row', alignItems: 'center', gap: 5, paddingHorizontal: 11 },
   chip: {
     borderRadius: 999,
     borderWidth: 1,
-    paddingHorizontal: 14,
-    paddingVertical: 9,
+    paddingHorizontal: designTokens.control.horizontalPadding,
+    minHeight: 44,
+    justifyContent: 'center',
+    paddingVertical: 8,
   },
 });
