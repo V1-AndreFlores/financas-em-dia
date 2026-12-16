@@ -48,7 +48,8 @@ test('integração: caixa, cartões, dívidas, salários, benefícios, orçament
   assert.equal(get('flow-summary','Despesas bancárias efetivadas'),20000);assert.equal(get('position-summary','Saldo bancário contábil (inclui inativas)'),145000);
   assert.deepEqual(buildBudgetProgress(snapshot,snapshot.budgets,date).map(x=>x.paid),[10000,10000]);
   assert.equal(buildGoalProgress(snapshot.goals,date)[0].accumulated,20000);
-  assert.equal(selectStatementTables(report,['budgets','goals'],'full').length,3);
+  assert.equal(report.tables.filter(t=>['budgets','goals'].includes(t.section)).length,3);
+  assert.throws(()=>selectStatementTables(report,['budgets','goals'],'full'),/Selecione informações válidas/);
   const pdf=renderStatementPdf(report,STATEMENT_SECTIONS.map(x=>x.id),'full');assert.match(pdf,/^%PDF-1.4/);assert.match(pdf,/%%EOF\n$/);
   assert.deepEqual(clone(snapshot),before);
 });

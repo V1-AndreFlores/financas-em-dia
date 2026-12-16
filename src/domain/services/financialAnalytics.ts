@@ -4,9 +4,9 @@ import type { FinancialTransaction } from '../entities/Transaction';
 import { addDaysToIso, addMonthsToIso, parseIsoDate } from '../../shared/utils/date';
 import { calculateAccountBalances } from './financialBalance';
 import { calculateCardInvoices } from './creditCardPurchases';
-import { calculateInvoiceBalances, withCardPaymentTransactions } from './creditCardPayments';
-import { debtInstallments, debtOutstanding, withDebtPaymentTransactions } from './debtPayments';
-import { withIncomeTransactions } from './incomeManagement';
+import { calculateInvoiceBalances } from './creditCardPayments';
+import { debtOutstanding } from './debtPayments';
+import { buildConsolidatedMovements, openCashThrough } from './financialConsolidation';
 
 export interface AnalyticsFilter {
   endCycleStart: string;
@@ -43,7 +43,7 @@ function categoryRows(items: { categoryId: string; amountInCents: number }[], na
     .sort((a, b) => b.amount - a.amount || a.name.localeCompare(b.name) || a.id.localeCompare(b.id));
 }
 
-/** Consulta somente leitura. Filtros de conta/categoria nunca alocam faturas ou dívidas ao caixa. */
+/** Consulta somente leitura. Compromissos sem conta integram apenas o escopo bancário consolidado. */
 export function buildFinancialAnalytics(data: PlanningData, filter: AnalyticsFilter) {
   const start = parseIsoDate(filter.endCycleStart);
   if (!start || start.getDate() > 28 || !parseIsoDate(filter.asOf) || ![1, 3, 6, 12].includes(filter.cycles) ||
@@ -63,20 +63,16 @@ export function buildFinancialAnalytics(data: PlanningData, filter: AnalyticsFil
   const rootId = (id: string) => parentById.get(id) ?? id;
   const flowGroupId = (id: string) => filter.categoryId ? id : rootId(id);
   const cards = data.creditCards ?? [], purchases = data.creditCardPurchases ?? [], payments = data.creditCardPayments ?? [], debts = data.debts ?? [];
-  const movements = withIncomeTransactions(withDebtPaymentTransactions(withCardPaymentTransactions(data.transactions, payments, cards), debts), data.incomeRecords ?? [], data.categories);
-  const accountMovements = movements.filter(t => accountIds.has(t.accountId));
-  const operational = accountMovements.filter(t => !t.transferId && (!filter.categoryId || (t.categoryId === filter.categoryId || rootId(t.categoryId) === filter.categoryId)));
+  const {cash, pending, commitments: open} = buildConsolidatedMovements(data, filter.asOf);
+  const accountMovements = cash.filter(t => accountIds.has(t.accountId));
+  const operational = [...accountMovements, ...(filter.scope === 'bank' ? pending : [])].filter(t => !t.transferId && (!filter.categoryId || (t.categoryId === filter.categoryId || rootId(t.categoryId) === filter.categoryId)));
   const inPeriod = <T extends { date: string }>(items: T[], from: string, to: string) => items.filter(t => t.date >= from && t.date <= to);
   const current = inPeriod(operational, first, end);
   const previous = inPeriod(operational, previousStart, previousEnd);
   const periodPurchases = purchases.filter(p => !p.consolidatedInvoice && p.purchaseDate >= first && p.purchaseDate <= end && p.purchaseDate <= filter.asOf);
   const cardSpending = cards.map(c => ({ id: c.id, name: c.name, amount: sum(periodPurchases.filter(p => p.cardId === c.id).map(p => p.amountInCents)) })).filter(c => c.amount > 0).sort((a, b) => b.amount - a.amount);
   const invoicesNow = calculateInvoiceBalances(calculateCardInvoices(cards, purchases.filter(p => p.purchaseDate <= filter.asOf), filter.asOf), payments, filter.asOf);
-  const commitments = invoicesNow.filter(i => i.outstandingInCents > 0).map(i => ({ date: i.dueDate, amount: i.outstandingInCents, kind: 'card' }));
-  for (const debt of debts) {
-    if (debt.balanceDate > filter.asOf) continue;
-    for (const installment of debtInstallments(debt, filter.asOf)) if (installment.outstandingInCents > 0) commitments.push({ date: installment.dueDate, amount: installment.outstandingInCents, kind: debt.isPayrollDeducted ? 'payroll' : 'debt' });
-  }
+  const commitments = open;
   const rows = periods.map(period => {
     const cycle = flow(inPeriod(operational, period.start, period.end), filter.asOf);
     const cutoff = period.end < filter.asOf ? period.end : filter.asOf;
@@ -89,7 +85,7 @@ export function buildFinancialAnalytics(data: PlanningData, filter: AnalyticsFil
     return { ...period, ...cycle, cutoff: observed ? cutoff : null,
       balance: realized ? sum(realized.map(b => b.balanceInCents)) : null,
       unknownAccounts: realized ? realized.filter(b => !b.hasOpeningBalance).length : null,
-      projectedBalance: sum(balances.map(b => b.projectedBalanceInCents)), projectedUnknownAccounts: balances.filter(b => !b.hasOpeningBalance).length,
+      projectedBalance: sum([...balances.map(b => b.projectedBalanceInCents), -(filter.scope === 'bank' ? openCashThrough(open, period.end) : 0)]), projectedUnknownAccounts: balances.filter(b => !b.hasOpeningBalance).length,
       cardPurchases: sum(periodPurchases.filter(p => p.purchaseDate >= period.start && p.purchaseDate <= period.end).map(p => p.amountInCents)),
       cardOutstanding: invoices ? sum(invoices.map(i => i.outstandingInCents)) : null,
       debtOutstanding: observed ? sum(debts.map(d => debtOutstanding(d, cutoff))) : null,

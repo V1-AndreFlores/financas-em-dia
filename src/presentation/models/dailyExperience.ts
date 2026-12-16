@@ -1,11 +1,12 @@
 import type { CashMovement } from '../../domain/services/creditCardPayments';
+import type { ConsolidatedMovement } from '../../domain/services/financialConsolidation';
 import { brDateToIso, getBrDateValidationError, parseIsoDate } from '../../shared/utils/date';
 
 export type DuplicateDraft = Pick<CashMovement, 'type' | 'description' | 'amountInCents' | 'accountId' | 'categoryId' | 'notes'>;
 
 /** A copy is a new single pending entry, never a copy of an existing financial event. */
-export function duplicateEntryDraft(item: CashMovement): DuplicateDraft | null {
-  if (item.transferId || item.cardPaymentId || item.debtPaymentId || item.incomeReceiptId) return null;
+export function duplicateEntryDraft(item: ConsolidatedMovement): DuplicateDraft | null {
+  if (item.commitment || item.transferId || item.cardPaymentId || item.debtPaymentId || item.incomeReceiptId) return null;
   return { type: item.type, description: item.description, amountInCents: item.amountInCents,
     accountId: item.accountId, categoryId: item.categoryId, notes: item.notes };
 }

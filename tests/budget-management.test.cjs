@@ -65,11 +65,11 @@ test('orçamentos: backup mantém ciclos, aceita formato anterior e limpeza remo
   assert.throws(()=>validateRecoveryBackup(createRecoveryBackup({...snapshot,budgets:[b('orphan','missing')]})));
   assert.throws(()=>validateRecoveryBackup(createRecoveryBackup({...snapshot,budgets:[{...b('food'),extra:1}]})));
 });
-test('orçamentos: extrato inclui ciclos inteiros intersectados, respeita seleção e não inclui IDs internos',()=>{
+test('orçamentos: modelo histórico preserva ciclos inteiros, mas não é exportável pela interface atual',()=>{
   const snapshot=data({budgets:[b('internal-id','category-food','2026-11-20'),b('other-id','category-home','2027-01-01')],transactions:[t('past',1000,'2026-11-25'),t('current',2000,'2026-12-10')]});
   const r=buildFinancialStatement(snapshot,{start:'2026-12-01',end:'2026-12-13',asOf:today,financialMonthStartDay:1,projectionCycles:3});
-  const table=selectStatementTables(r,['budgets'],'summary')[0];assert.equal(table.rows.length,1);assert.deepEqual(table.rows[0].slice(1,5),['2026-11-20','2026-12-19',10000,3000]);assert.ok(!JSON.stringify(table).includes('internal-id'));
-  assert.ok(!selectStatementTables(r,['summary'],'full').some(t=>t.section==='budgets'));assert.match(renderStatementPdf(r,['budgets'],'full'),/^%PDF-1.4/);
+  const table=r.tables.find(t=>t.id==='budgets');assert.equal(table.rows.length,1);assert.deepEqual(table.rows[0].slice(1,5),['2026-11-20','2026-12-19',10000,3000]);assert.ok(!JSON.stringify(table).includes('internal-id'));
+  assert.ok(!selectStatementTables(r,['summary'],'full').some(t=>t.section==='budgets'));assert.throws(()=>renderStatementPdf(r,['budgets'],'full'),/Selecione informações válidas/);
 });
 test('orçamentos: persistência atômica, revisão obsoleta, proteção das categorias, restauração e limpeza',async()=>{
   let persisted,fail=false;const load=Module._load;

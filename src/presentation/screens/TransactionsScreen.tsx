@@ -1,6 +1,6 @@
 import { categoryPaths, categoryMatches } from '../../domain/services/categoryHierarchy';
 import { useIsFocused } from '@react-navigation/native';
-import { duplicateEntryDraft } from '../models/dailyExperience';
+import { duplicateEntryDraft, dueDestination } from '../models/dailyExperience';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Pressable, StyleSheet, TextInput, View, useWindowDimensions } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
@@ -12,9 +12,7 @@ import { isoDateToBr, todayIsoDate } from '../../shared/utils/date';
 import { groupTransactionsByDate, normalizeTransactionSearch, transactionDateHeading, transactionListSummary } from '../models/transactionList';
 
 import { commitTransfer, commitTransactionBatch, deleteTransactionScope, editTransactionScope } from '../../application/store';
-import { withCardPaymentTransactions } from '../../domain/services/creditCardPayments';
-import { withIncomeTransactions } from '../../domain/services/incomeManagement';
-import { withDebtPaymentTransactions } from '../../domain/services/debtPayments';
+import { buildConsolidatedMovements } from '../../domain/services/financialConsolidation';
 import { pendingInstallmentIds, type BatchOperation } from '../../domain/services/transactionBatch';
 import { planTransactionEdit } from '../../domain/services/transactionEditing';
 import { planTransactionDeletion, type TransactionDeletionScope } from '../../domain/services/transactionDeletion';
@@ -71,7 +69,14 @@ export function TransactionsScreen({ navigation, route }: BottomTabScreenProps<R
   const incomeRecords = useAppSelector(state => state.income.items);
   const payments = useAppSelector(state => state.creditCardPayments.items);
   const cards = useAppSelector(state => state.creditCards.items);
-  const cashMovements = useMemo(() => withIncomeTransactions(withDebtPaymentTransactions(withCardPaymentTransactions(transactions, payments, cards), debts), incomeRecords, categories), [transactions, payments, cards, debts, incomeRecords, categories]);
+  const purchases = useAppSelector(state => state.creditCardPurchases.items);
+  const today = todayIsoDate();
+  const cashMovements = useMemo(() => buildConsolidatedMovements({accounts,categories,transactions,creditCards:cards,creditCardPurchases:purchases,creditCardPayments:payments,debts,incomeRecords}, today).movements, [accounts,categories,transactions,payments,cards,purchases,debts,incomeRecords,today]);
+  const openCommitment = (key: string) => {
+    const target = dueDestination(key);
+    if (target?.module === 'cards') navigation.navigate('Adicionar', {shortcut:'cards',cardId:target.cardId,dueDate:target.dueDate});
+    else if (target?.module === 'debts') navigation.navigate('Relatorios', target);
+  };
   const startDay = useAppSelector((state) => state.settings.financialMonthStartDay);
   const monthOffset = useAppSelector((state) => state.financialPeriod.monthOffset);
 
@@ -201,7 +206,7 @@ export function TransactionsScreen({ navigation, route }: BottomTabScreenProps<R
 
   // A seleção não atravessa mudanças de filtro, ciclo ou revisão dos lançamentos.
   useEffect(() => { setSelectedIds([]); }, [search, filters, monthOffset, startDay, transactions, accounts, categories, payments, incomeRecords]);
-  const selectableTransactions = filteredTransactions.filter(item => !item.transferId && !item.cardPaymentId && !item.debtPaymentId && !item.incomeReceiptId);
+  const selectableTransactions = filteredTransactions.filter(item => !item.commitment && !item.transferId && !item.cardPaymentId && !item.debtPaymentId && !item.incomeReceiptId);
   const visibleIds = new Set(selectableTransactions.map(item => item.id));
   const visibleSelection = selectedIds.filter(id => visibleIds.has(id));
   const selectedSet = new Set(visibleSelection);
@@ -450,14 +455,14 @@ export function TransactionsScreen({ navigation, route }: BottomTabScreenProps<R
           <View style={styles.rows}>
             {group.items.map(transaction => (
               <TransactionRow
-                key={(transaction.cardPaymentId || transaction.debtPaymentId || transaction.incomeReceiptId) ? `payment:${transaction.id}` : `ordinary:${transaction.id}`}
+                key={transaction.commitment ? `commitment:${transaction.commitment.key}` : (transaction.cardPaymentId || transaction.debtPaymentId || transaction.incomeReceiptId) ? `payment:${transaction.id}` : `ordinary:${transaction.id}`}
                 transaction={transaction}
                 groupedByDate
                 card
                 category={categories.find(c=>c.id===transaction.categoryId)} parentCategory={categories.find(c=>c.id===categories.find(x=>x.id===transaction.categoryId)?.parentId)} categoryName={categoryMap.get(transaction.categoryId) ?? 'Sem categoria'}
-                accountName={accountMap.get(transaction.accountId) ?? 'Conta removida'}
-                selected={selectionMode && !transaction.transferId && !transaction.cardPaymentId && !transaction.debtPaymentId && !transaction.incomeReceiptId ? selectedSet.has(transaction.id) : undefined}
-                onPress={(transaction.cardPaymentId || transaction.debtPaymentId || transaction.incomeReceiptId) ? undefined : transaction.transferId ? (selectionMode ? undefined : () => setTransferSession({ items: transactions, accounts, transferId: transaction.transferId })) : () => selectionMode ? setSelectedIds(current => current.includes(transaction.id) ? current.filter(id => id !== transaction.id) : [...current, transaction.id]) : setSelectedTransaction(transaction)}
+                accountName={transaction.commitment ? 'Conta a definir no pagamento' : accountMap.get(transaction.accountId) ?? 'Conta removida'}
+                selected={selectionMode && !transaction.commitment && !transaction.transferId && !transaction.cardPaymentId && !transaction.debtPaymentId && !transaction.incomeReceiptId ? selectedSet.has(transaction.id) : undefined}
+                onPress={transaction.commitment ? (selectionMode ? undefined : () => openCommitment(transaction.commitment!.key)) : (transaction.cardPaymentId || transaction.debtPaymentId || transaction.incomeReceiptId) ? undefined : transaction.transferId ? (selectionMode ? undefined : () => setTransferSession({ items: transactions, accounts, transferId: transaction.transferId })) : () => selectionMode ? setSelectedIds(current => current.includes(transaction.id) ? current.filter(id => id !== transaction.id) : [...current, transaction.id]) : setSelectedTransaction(transaction)}
               />
             ))}
           </View>

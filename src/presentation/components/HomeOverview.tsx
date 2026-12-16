@@ -46,12 +46,12 @@ export function HomeBalanceCard({ balance, today, partial, hidden, onToggle, pro
     <View style={{gap: 4, marginVertical: 8, paddingTop: 8, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: theme.colors.border}}>
       <View style={styles.balanceHeader}><Ionicons name="calendar-outline" size={20} color={theme.colors.primary} accessible={false}/><AppText color="muted" variant="caption" style={{flex:1}}>Saldo previsto em {isoDateToBr(projectedDate)}</AppText></View>
       <MoneyValue variant="title" color={!hidden && projected < 0 ? 'expense' : 'primary'} value={hidden ? 'R$ ••••' : formatCurrency(projected)} />
-      <AppText variant="caption" color="muted">{projectedPartial ? 'Previsão parcial: há contas sem saldo inicial nesta data. ' : ''}Não desconta automaticamente faturas e parcelas em aberto.</AppText>
+      <AppText variant="caption" color="muted">{projectedPartial ? 'Previsão parcial: há contas sem saldo inicial nesta data. ' : ''}Inclui faturas e parcelas em aberto até esta data. Não as repita como despesas avulsas.</AppText>
     </View>
     <View style={[styles.metrics, narrow && {flexDirection: 'column'}]}>
       {([
         {label: 'A receber no período', value: pendingIncome, icon: 'arrow-up', color: theme.colors.income, bg: dark ? '#1C3D36' : '#D9EFE3'},
-        {label: 'A pagar em lançamentos', value: pendingExpenses, icon: 'arrow-down', color: theme.colors.expense, bg: dark ? '#422B33' : '#F8E1E3'},
+        {label: 'A pagar no período', value: pendingExpenses, icon: 'arrow-down', color: theme.colors.expense, bg: dark ? '#422B33' : '#F8E1E3'},
       ] as const).map(item => <View key={item.label} style={[styles.metric, {backgroundColor: theme.colors.surfaceSecondary, borderColor: theme.colors.border}]}>
         <View style={styles.metricText}>
           <View style={styles.metricHeading}>
@@ -73,7 +73,7 @@ const styles = StyleSheet.create({
   decoration: { position: "absolute", top: 0, left: 0, right: 0, bottom: 0, overflow: 'hidden' },
   wave: { position: 'absolute', width: 278, height: 104, borderRadius: 58 },
   balanceHeader: { flexDirection: 'row', alignItems: 'center', gap: 5 },
-  balanceLabel: { fontSize: 15, lineHeight: 20, flexShrink: 1 },
+  balanceLabel: { fontSize: 15, lineHeight: 20, flex: 1, minWidth: 0 },
   balanceValue: { fontSize: 34, lineHeight: 42 },
   eye: { minWidth: 44, minHeight: 44, marginVertical: -10, justifyContent: 'center', alignItems: 'center' },
   date: { fontSize: 12, lineHeight: 16, marginBottom: 6 },

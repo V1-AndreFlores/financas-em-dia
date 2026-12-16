@@ -2,12 +2,11 @@ import type { FinancialStatement, StatementCell, StatementColumn, StatementSecti
 import { isoDateToBr } from '../../shared/utils/date';
 
 export const STATEMENT_SECTIONS: { id: StatementSection; label: string }[] = [
-  { id: 'summary', label: 'Resumo financeiro' }, { id: 'accounts', label: 'Contas e benefícios' },
-  { id: 'movements', label: 'Receitas, despesas e lançamentos' }, { id: 'income', label: 'Salários e receitas complementares' },
+  { id: 'summary', label: 'Resumo financeiro' }, { id: 'accounts', label: 'Contas' },
+  { id: 'movements', label: 'Receitas, despesas e lançamentos' },
   { id: 'cards', label: 'Cartões, faturas e compras' }, { id: 'debts', label: 'Dívidas e empréstimos' },
-  { id: 'planning', label: 'Planejamento e projeções' }, { id: 'budgets', label: 'Orçamentos por categoria' }, { id: 'goals', label: 'Metas financeiras' },
 ];
-const SUMMARY_TABLES = new Set(['flow-summary', 'position-summary', 'accounts', 'category-totals', 'income-composition', 'card-limits', 'invoices', 'debts', 'planning', 'planning-commitments', 'planning-dates', 'budgets', 'goals']);
+const SUMMARY_TABLES = new Set(['flow-summary', 'position-summary', 'accounts', 'category-totals', 'card-limits', 'invoices', 'debts']);
 export type StatementDetail = 'summary' | 'full';
 export function selectStatementTables(statement: FinancialStatement, sections: readonly StatementSection[], detail: StatementDetail): StatementTable[] {
   if (detail !== 'summary' && detail !== 'full' || sections.length === 0 || sections.some(s => !STATEMENT_SECTIONS.some(v => v.id === s))) throw new Error('Selecione informações válidas para exportação.');

@@ -38,6 +38,29 @@ test('PDF: seleção de seções e formato resumido excluem detalhes não autori
   assert.ok(text.includes('Resumo financeiro')); assert.ok(!text.includes('Contratos de dívida'));
   checkXref(pdf);
 });
+test('PDF: catálogo atual oferece cinco seções e bloqueia módulos descontinuados',()=>{
+  const s=model();
+  assert.deepEqual(all,['summary','accounts','movements','cards','debts']);
+  assert.equal(STATEMENT_SECTIONS.find(x=>x.id==='accounts').label,'Contas');
+  const retired=['income','planning','budgets','goals'];
+  for (const id of retired) {
+    assert.ok(s.tables.some(t=>t.section===id));
+    for (const detail of ['summary','full']) {
+      assert.throws(()=>selectStatementTables(s,['summary',id],detail),/Selecione informações válidas/);
+      assert.throws(()=>renderStatementPdf(s,[id],detail),/Selecione informações válidas/);
+    }
+  }
+  for (const detail of ['summary','full']) {
+    const selected=selectStatementTables(s,all,detail);
+    assert.deepEqual([...new Set(selected.map(t=>t.section))],all);
+    const pdf=renderStatementPdf(s,all,detail); checkXref(pdf);
+    const text=extractHex(pdf);
+    for (const obsolete of ['Contas e benefícios','Salários e receitas complementares','Composição de renda','Planejamento e projeções','Horizonte de projeção','Projeção financeira por ciclo','Orçamentos por categoria','Metas financeiras']) assert.ok(!text.includes(obsolete),obsolete);
+  }
+  const ui=fs.readFileSync(require('node:path').join(__dirname,'../src/presentation/components/FinancialStatementSection.tsx'),'utf8');
+  assert.match(ui,/STATEMENT_SECTIONS.map/);
+  assert.doesNotMatch(ui,/Horizonte da projeção|setCycles/);
+});
 test('PDF: valores monetários exatos, datas brasileiras, nulos e razões',()=>{
   const c = format=>({label:'Valor',format});
   assert.equal(formatStatementCell(-123456,c('money')),'-R$ 1.234,56');

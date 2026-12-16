@@ -2,12 +2,13 @@ import { categoryPaths } from './categoryHierarchy';
 import type { PlanningData } from './financialPlanning';
 import { buildGoalProgress, GOAL_LABELS, GOAL_STATUS } from './goalManagement';
 import { BUDGET_STATUS, budgetCycleEnd, buildBudgetProgress } from './budgetManagement';
-import { buildFinancialPlan } from './financialPlanning';
+import { BASE_PLANNING_SCENARIO, buildFinancialPlan } from './financialPlanning';
+import { buildConsolidatedMovements, openCashThrough } from './financialConsolidation';
 import { calculateAccountBalances, calculateFinancialBalanceSummary } from './financialBalance';
-import { calculateInvoiceBalances, withCardPaymentTransactions } from './creditCardPayments';
+import { calculateInvoiceBalances } from './creditCardPayments';
 import { calculateCardInvoices } from './creditCardPurchases';
-import { debtHasSchedule, debtInstallments, debtOutstanding, withDebtPaymentTransactions } from './debtPayments';
-import { COMPLEMENTARY_INCOME_LABELS, incomeNet, withIncomeTransactions } from './incomeManagement';
+import { debtHasSchedule, debtInstallments, debtOutstanding } from './debtPayments';
+import { COMPLEMENTARY_INCOME_LABELS, incomeNet } from './incomeManagement';
 import { parseIsoDate } from '../../shared/utils/date';
 
 export interface StatementOptions {
@@ -58,7 +59,7 @@ const refMap = <T extends { id: string }>(items: T[], prefix: string, label: (it
 export function buildFinancialStatement(data: PlanningData, options: StatementOptions): FinancialStatement {
   const { start, end, asOf, financialMonthStartDay, projectionCycles } = options;
   if (![start, end, asOf].every(d => typeof d === 'string' && parseIsoDate(d)) || start > end) throw new Error('Informe um período de extrato válido.');
-  const plan = buildFinancialPlan(data, asOf, financialMonthStartDay, projectionCycles);
+  const plan = buildFinancialPlan(data, asOf, financialMonthStartDay, projectionCycles, {...BASE_PLANNING_SCENARIO, includeCardCommitments:true, includeDirectDebtCommitments:true});
   const tables: StatementTable[] = [];
   const add = (id: string, section: StatementSection, title: string, scope: string, columns: StatementColumn[], rows: StatementCell[][]) => {
     for (const row of rows) {
@@ -92,27 +93,29 @@ export function buildFinancialStatement(data: PlanningData, options: StatementOp
   const records = data.incomeRecords ?? [];
   const cards = data.creditCards ?? [];
   const purchases = data.creditCardPurchases ?? [];
-  const movements = withIncomeTransactions(withDebtPaymentTransactions(withCardPaymentTransactions(data.transactions, payments, cards), debts), records, data.categories);
+  const {cash, movements, commitments} = buildConsolidatedMovements(data, asOf);
   const inPeriod = movements.filter(t => within(t.date)).sort((a, b) => a.date.localeCompare(b.date) || a.id.localeCompare(b.id));
-  const operational = inPeriod.filter(t => !t.transferId && accounts.has(t.accountId));
-  const flow = (benefit: boolean, type: 'income' | 'expense', realized: boolean) => sum(operational.filter(t => (accounts.get(t.accountId)!.type === 'benefit') === benefit && t.type === type && (t.status === 'paid' && t.date <= asOf) === realized).map(t => t.amountInCents));
+  const operational = inPeriod.filter(t => !t.transferId && (t.commitment || accounts.has(t.accountId)));
+  const flow = (benefit: boolean, type: 'income' | 'expense', realized: boolean) => sum(operational.filter(t => (accounts.get(t.accountId)?.type === 'benefit') === benefit && t.type === type && (t.status === 'paid' && t.date <= asOf) === realized).map(t => t.amountInCents));
   const bankIn = flow(false, 'income', true), bankOut = flow(false, 'expense', true);
   const bankExpectedIn = flow(false, 'income', false), bankExpectedOut = flow(false, 'expense', false);
-  const balances = calculateAccountBalances(data.accounts, movements, asOf);
-  const summary = calculateFinancialBalanceSummary(data.accounts, movements, asOf);
+  const balances = calculateAccountBalances(data.accounts, cash, asOf);
+  const summary = calculateFinancialBalanceSummary(data.accounts, cash, asOf);
   add('flow-summary', 'summary', 'Fluxo do período (sem transferências)', period, [text('Indicador'), money('Valor')], [
     ['Receitas bancárias efetivadas', bankIn], ['Despesas bancárias efetivadas', bankOut], ['Resultado bancário efetivado', sum([bankIn, -bankOut])],
     ['Receitas bancárias previstas / data futura', bankExpectedIn], ['Despesas bancárias previstas / data futura', bankExpectedOut],
+    ['Resultado bancário (efetivado + previsto)', sum([bankIn, bankExpectedIn, -bankOut, -bankExpectedOut])],
     ['Créditos de benefícios efetivados', flow(true, 'income', true)], ['Débitos de benefícios efetivados', flow(true, 'expense', true)],
     ['Créditos de benefícios previstos / data futura', flow(true, 'income', false)], ['Débitos de benefícios previstos / data futura', flow(true, 'expense', false)],
   ]);
-  add('position-summary', 'summary', 'Posição consolidada', position, [text('Indicador'), money('Valor')], [
-    ['Saldo bancário contábil (inclui inativas)', summary.bankBalanceInCents], ['Recursos próprios disponíveis em contas ativas', summary.availableOwnFundsInCents],
+  add('position-summary', 'summary', 'Posição consolidada', `${position}; previsão no fim do período em ${end}`, [text('Indicador'), money('Valor')], [
+    ['Saldo bancário contábil (inclui inativas)', summary.bankBalanceInCents],
+    ['Saldo bancário previsto no fim do período', sum([...calculateAccountBalances(data.accounts, cash, end).filter(b => accounts.get(b.accountId)?.type !== 'benefit').map(b => b.projectedBalanceInCents), -openCashThrough(commitments, end)])], ['Recursos próprios disponíveis em contas ativas', summary.availableOwnFundsInCents],
     ['Saldo de benefícios (separado)', summary.benefitBalanceInCents], ['Benefícios disponíveis em contas ativas', summary.availableBenefitsInCents],
     ['Cheque especial utilizado', summary.overdraftUsedInCents], ['Cheque especial disponível (não é renda)', summary.overdraftAvailableInCents],
     ['Saldo devedor atualizado informado', sum(debts.map(d => debtOutstanding(d, asOf)))],
   ]);
-  add('accounts', 'accounts', 'Contas e benefícios', position, [text('Conta'), text('Tipo'), text('Ativa'), date('Data de abertura'), money('Saldo inicial'), money('Saldo efetivado'), money('Créditos pendentes até referência'), money('Débitos pendentes até referência'), money('Saldo projetado até referência'), money('Limite contratado'), money('Limite usado'), money('Limite disponível')], balances.map(b => {
+  add('accounts', 'accounts', 'Contas', `${position}; carteiras de benefícios antigas, quando existentes, são identificadas separadamente`, [text('Conta'), text('Tipo'), text('Ativa'), date('Data de abertura'), money('Saldo inicial'), money('Saldo efetivado'), money('Créditos pendentes até referência'), money('Débitos pendentes até referência'), money('Saldo projetado até referência'), money('Limite contratado'), money('Limite usado'), money('Limite disponível')], balances.map(b => {
     const a = accounts.get(b.accountId)!;
     return [account(a.id), accountTypes[a.type], yesNo(a.isActive), a.initialBalanceDate, a.initialBalanceInCents, b.hasOpeningBalance ? b.balanceInCents : null, b.pendingIncomeInCents, b.pendingExpensesInCents, b.hasOpeningBalance ? b.projectedBalanceInCents : null, a.type === 'benefit' ? null : b.overdraftLimitInCents, a.type === 'benefit' || !b.hasOpeningBalance ? null : b.overdraftUsedInCents, a.type === 'benefit' || !b.hasOpeningBalance ? null : b.overdraftAvailableInCents];
   }));
@@ -120,7 +123,7 @@ export function buildFinancialStatement(data: PlanningData, options: StatementOp
   if (adjustmentRows.length) add('account-adjustments','accounts','Ajustes de saldo (não são receitas ou despesas)',period,[text('Conta'),date('Data'),money('Saldo antes'),money('Saldo informado'),money('Diferença')],adjustmentRows);
   const categoryTotals = new Map<string, { label: string; kind: string; type: string; realized: number; expected: number }>();
   for (const t of operational) {
-    const kind = accounts.get(t.accountId)!.type === 'benefit' ? 'Benefício' : 'Bancário';
+    const kind = accounts.get(t.accountId)?.type === 'benefit' ? 'Benefício' : 'Bancário';
     const key = JSON.stringify([t.categoryId, kind, t.type]);
     const row = categoryTotals.get(key) ?? { label: category(t.categoryId), kind, type: t.type === 'income' ? 'Receita' : 'Despesa', realized: 0, expected: 0 };
     if (t.status === 'paid' && t.date <= asOf) row.realized = sum([row.realized, t.amountInCents]);
@@ -133,8 +136,8 @@ export function buildFinancialStatement(data: PlanningData, options: StatementOp
   const group = (map: Map<string, string>, key: string, prefix: string) => { if (!map.has(key)) map.set(key, `${prefix}${map.size + 1}`); return map.get(key)!; };
   const movementColumns = [date('Data'), text('Descrição'), text('Conta'), text('Categoria'), text('Tipo'), text('Situação'), text('Origem / série'), money('Valor')];
   const movementRow = (t: typeof movements[number]): StatementCell[] => {
-    const origin = t.transferId ? `Transferência ${group(transferRefs, t.transferId, 'T')}` : t.cardPaymentId ? 'Baixa de fatura' : t.debtPaymentId ? 'Pagamento / operação de dívida' : t.incomeReceiptId ? 'Recebimento de renda' : t.recurring ? `Recorrência ${group(seriesRefs, t.recurring.groupId, 'S')} · ${frequencies[t.recurring.frequency]} · ${t.recurring.current}/${t.recurring.total ?? 'aberta'}` : t.installment ? `Parcelamento ${group(seriesRefs, t.installment.groupId, 'S')} · ${t.installment.current}/${t.installment.total}` : 'Avulso';
-    return [t.date, t.description, account(t.accountId), category(t.categoryId), t.type === 'income' ? 'Crédito' : 'Débito', movementStatus(t.status, t.date), origin, t.amountInCents];
+    const origin = t.commitment ? (t.commitment.kind === 'card' ? 'Fatura em aberto' : 'Parcela de dívida em aberto') : t.transferId ? `Transferência ${group(transferRefs, t.transferId, 'T')}` : t.cardPaymentId ? 'Baixa de fatura' : t.debtPaymentId ? 'Pagamento / operação de dívida' : t.incomeReceiptId ? 'Recebimento de renda' : t.recurring ? `Recorrência ${group(seriesRefs, t.recurring.groupId, 'S')} · ${frequencies[t.recurring.frequency]} · ${t.recurring.current}/${t.recurring.total ?? 'aberta'}` : t.installment ? `Parcelamento ${group(seriesRefs, t.installment.groupId, 'S')} · ${t.installment.current}/${t.installment.total}` : 'Avulso';
+    return [t.date, t.description, t.commitment ? 'A definir no pagamento' : account(t.accountId), category(t.categoryId), t.type === 'income' ? 'Crédito' : 'Débito', movementStatus(t.status, t.date), origin, t.amountInCents];
   };
   add('movements', 'movements', 'Receitas, despesas e transferências', period, movementColumns, inPeriod.map(movementRow));
   add('pending-outside-period', 'movements', 'Lançamentos pendentes fora do período', 'Pendências cadastradas anteriores ou posteriores ao período; não integram o total do fluxo selecionado', movementColumns, movements.filter(t => t.status === 'pending' && !within(t.date)).sort((a, b) => a.date.localeCompare(b.date) || a.id.localeCompare(b.id)).map(movementRow));
@@ -160,8 +163,11 @@ export function buildFinancialStatement(data: PlanningData, options: StatementOp
   add('debt-installments', 'debts', 'Parcelas de dívidas', `${schedule}; inclui parcelas pagas com vencimento no período; cronogramas encerrados não projetam novas parcelas`, [text('Contrato'), integer('Parcela'), date('Vencimento'), text('Situação'), text('Em folha'), money('Valor nominal'), money('Pago'), money('Desconto'), money('Em aberto')], debts.filter(d => d.balanceDate <= asOf).flatMap(d => debtInstallments(d, asOf).filter(p => p.outstandingInCents > 0 || within(p.dueDate)).map(p => [debt(d.id), p.number, p.dueDate, statuses[p.status]!, yesNo(d.isPayrollDeducted), d.installmentAmountInCents!, p.paidInCents, p.discountInCents, p.outstandingInCents])));
   add('debt-payments', 'debts', 'Pagamentos e antecipações de dívida', period, [text('Contrato'), date('Pagamento'), integer('Parcela'), text('Modo'), text('Conta'), money('Valor pago'), money('Redução do saldo'), money('Desconto de antecipação')], debts.flatMap(d => (d.payments ?? []).filter(p => within(p.paymentDate)).map(p => [debt(d.id), p.paymentDate, p.installment ?? null, mode(p.mode), account(p.accountId), p.amountInCents, p.principalReductionInCents, p.advanceDiscountInCents ?? 0])));
   add('debt-settlements', 'debts', 'Amortizações, quitações e renegociações', 'Histórico de todos os contratos; não somar novamente ao fluxo', [text('Contrato anterior'), date('Data'), text('Operação'), text('Modo'), text('Conta'), money('Valor pago'), money('Desconto'), money('Encargos'), money('Saldo após operação'), text('Novo contrato')], debts.flatMap(d => d.settlement ? [[debt(d.id), d.settlement.date, settlementKinds[d.settlement.kind], mode(d.settlement.mode), account(d.settlement.accountId), d.settlement.amountInCents, d.settlement.discountInCents, d.settlement.chargesInCents, d.settlement.balanceAfterInCents, d.settlement.successorId ? debt(d.settlement.successorId) : null]] : []));
-  const planScope = `Cenário base de ${plan.rows[0]!.start} a ${plan.horizonEnd}; recorrências estimadas, faturas e dívidas em aberto separadas do caixa`;
-  add('planning', 'planning', 'Projeção financeira por ciclo', planScope, [date('Início'), date('Fim'), money('Receitas efetivadas'), money('Receitas previstas'), money('Despesas efetivadas'), money('Despesas previstas'), money('Resultado'), money('Saldo base projetado'), money('Benefícios projetados'), money('Faturas em aberto'), money('Dívidas fora da folha'), money('Dívidas em folha'), ratio('Despesas / receitas'), integer('Contas sem abertura')], plan.rows.map(r => [r.start, r.end, r.paidIncome, r.pendingIncome, r.paidExpenses, r.pendingExpenses, r.result, r.baseline, r.benefitBalance, r.card, r.directDebt, r.payroll, r.commitmentRatio, r.unknownAccounts]));
+  const planScope = `Projeção de ${plan.rows[0]!.start} a ${plan.horizonEnd}; inclui recorrências estimadas e compromissos diretos; atrasos anteriores entram no saldo, não no resultado do ciclo; sem repetir consignados`;
+  add('planning', 'planning', 'Projeção financeira por ciclo', planScope, [date('Início'), date('Fim'), money('Receitas efetivadas'), money('Receitas previstas'), money('Despesas efetivadas'), money('Despesas previstas'), money('Resultado'), money('Saldo projetado'), money('Benefícios projetados'), money('Faturas em aberto (incluídas)'), money('Dívidas fora da folha (incluídas)'), money('Dívidas em folha'), ratio('Despesas / receitas'), integer('Contas sem abertura')], plan.rows.map(r => {
+    const expenses = sum([r.expenses, r.card, r.directDebt, -r.beforeCycle]);
+    return [r.start, r.end, r.paidIncome, r.pendingIncome, r.paidExpenses, expenses - r.paidExpenses, sum([r.income, -expenses]), r.scenarioBalance, r.benefitBalance, r.card, r.directDebt, r.payroll, r.income > 0 ? expenses / r.income : null, r.unknownAccounts];
+  }));
   add('planning-commitments', 'planning', 'Compromissos e horizonte', planScope, [text('Indicador'), money('Valor')], [['Faturas em aberto (todos os ciclos)', plan.cardCommitmentsRemaining], ['Parcelas nominais de dívida em aberto (inclui folha)', plan.debtCommitmentsRemaining], ['Compromissos após horizonte', plan.commitmentsAfterHorizon], ['Receitas pendentes de ciclos anteriores', plan.priorPendingIncome], ['Despesas pendentes de ciclos anteriores', plan.priorPendingExpenses]]);
   add('planning-dates', 'planning', 'Últimos vencimentos previstos', planScope, [text('Indicador'), date('Data')], [['Cartões', plan.lastCardDue], ['Dívidas', plan.lastDebtDue], ['Parcelamentos manuais', plan.lastManualInstallmentDue]]);
   const budgetRows = buildBudgetProgress(data, (data.budgets ?? []).filter(b => b.cycleStart <= end && budgetCycleEnd(b.cycleStart) >= start), asOf);
@@ -172,13 +178,13 @@ export function buildFinancialStatement(data: PlanningData, options: StatementOp
   add('goal-contributions', 'goals', 'Contribuições e retiradas de metas', `${period}; registros até a data de referência, sem movimentação bancária adicional.`, [text('Meta'), date('Data'), text('Operação'), money('Valor')], goalRows.flatMap(g => g.contributions.filter(e => within(e.date) && e.date <= asOf).map(e => [goalRefs.get(g.id)!, e.date, e.kind === 'deposit' ? 'Contribuição' : 'Retirada', e.amountInCents])));
   const notices = [
     'Dados cadastrados manualmente; não constituem extrato bancário oficial. Relatório de leitura, sem alteração da base.',
-    'Período do fluxo, posição na referência e horizonte da projeção são independentes. Valores monetários em BRL; dados ausentes são nulos, não zero.',
+    'O período do fluxo e a posição na referência são independentes. Valores monetários em BRL; dados ausentes são nulos, não zero.',
     'Receitas e despesas do período excluem transferências; benefícios ficam separados. Saldo inclui contas inativas e abertura na data cadastrada. Movimentos anteriores à abertura não alteram o saldo inicial.',
-    'Compras, descontos, composição bruta e parcelas previstas não são somados novamente ao fluxo. Pagamentos e recebimentos derivados aparecem como movimentações apenas quando contabilizáveis.',
+    'Faturas e parcelas diretas em aberto integram as despesas previstas na data de vencimento. Compras e pagamentos não são somados novamente ao compromisso; pagamentos efetivos entram na data da baixa.',
     'Registros já contabilizados dependem de classificação manual. Não há conciliação automática; lançamentos manuais correspondentes podem duplicar valores se classificados incorretamente.',
-    'Faturas e dívidas em aberto estão separadas da projeção base. Consignados podem já estar descontados da renda líquida. Limites de crédito não são patrimônio.',
+    'O saldo previsto inclui compromissos anteriores ao período ainda em aberto. Consignados não são descontados novamente da renda líquida. Compromissos sem conta definida não são atribuídos a contas individuais. Limites de crédito não são patrimônio.',
     'Cronogramas nominais não equivalem ao saldo devedor. Não há estimativa automática de juros futuros, nem reconstrução de versões anteriores dos cadastros.',
-    'Datas de último vencimento não garantem quitação. Salários futuros exigem cadastro; projeção usa apenas valores registrados e recorrências abertas estimadas. Compras com data futura podem integrar os compromissos projetados, mas não o limite utilizado na referência.',
+    'Datas de vencimento não garantem quitação. Receitas futuras dependem dos registros cadastrados. Compras com data futura podem integrar os compromissos previstos, mas não o limite utilizado na referência.',
     'Notas livres, identificadores internos e configurações de segurança não integram o relatório. Nomes e descrições cadastrados ainda podem conter informações pessoais.',
   ];
   if (summary.unknownAccountCount) notices.push(`${summary.unknownAccountCount} conta(s) sem abertura na referência: saldo consolidado parcial.`);

@@ -104,13 +104,13 @@ test('UX10M2: total informado integra compromissos, limite e pagamento único, s
   const pending={...base,creditCards:[simple],creditCardPurchases:records};
   const period={start:'2026-12-01',end:'2026-12-31'};
   let dashboard=buildFinancialDashboard(pending,period,today);
-  assert.equal(dashboard.position.bankBalanceInCents,500000);assert.equal(dashboard.commitments.card,243379);assert.equal(dashboard.bank.expenses,0);
+  assert.equal(dashboard.position.bankBalanceInCents,500000);assert.equal(dashboard.commitments.card,243379);assert.equal(dashboard.bank.expenses,243379);assert.equal(dashboard.projectedBank,256621);
   assert.equal(calculatePaidCardLimit(simple,records,[],today).availableInCents,856621);
   assert.equal(calculatePaidCardLimit({...simple,reportedUsage:{amountInCents:800000,date:today}},records,[],today).availableInCents,856621);
   const payments=planCardPayment([],base.accounts,invoices,{type:'pay',payment},today);
   const partial={...pending,creditCardPayments:payments};
   dashboard=buildFinancialDashboard(partial,period,today);
-  assert.equal(dashboard.position.bankBalanceInCents,400000);assert.equal(dashboard.commitments.card,143379);assert.equal(dashboard.bank.expenses,100000);
+  assert.equal(dashboard.position.bankBalanceInCents,400000);assert.equal(dashboard.commitments.card,143379);assert.equal(dashboard.bank.expenses,243379);assert.equal(dashboard.bank.paidExpenses,100000);assert.equal(dashboard.bank.pendingExpenses,143379);assert.equal(dashboard.projectedBank,256621);
   assert.equal(calculatePaidCardLimit(simple,records,payments,today).usedInCents,143379);
   const plan=buildFinancialPlan(partial,today,1,2,{...BASE_PLANNING_SCENARIO,includeCardCommitments:true});
   assert.equal(plan.rows[0].scenarioExpenses,243379);assert.equal(plan.rows[0].card,143379);

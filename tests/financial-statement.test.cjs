@@ -70,7 +70,9 @@ test('extrato: faturas, compras e antecipações preservam vencimentos; pagament
   const anticipated=rows(r,'invoice-items').find(x=>x[4]==='3/3');
   assert.equal(anticipated[5],'2027-01-15'); assert.equal(anticipated[6],'2026-11-20'); assert.equal(anticipated[8],9900);
   assert.equal(metric(r,'flow-summary','Despesas bancárias efetivadas'),4000);
-  assert.equal(rows(r,'movements').length,1);
+  assert.equal(rows(r,'movements').length,2);
+  assert.equal(metric(r,'flow-summary','Despesas bancárias previstas / data futura'),19900);
+  assert.equal(rows(r,'movements').find(x=>x[6]==='Fatura em aberto')[7],19900);
 });
 test('extrato: dívida renegociada preserva histórico, sucessor e consignado não duplica caixa',()=>{
   const old=debt('old',{settlement:{id:'settle',kind:'renegotiation',date:'2026-12-10',amountInCents:0,discountInCents:0,chargesInCents:0,balanceAfterInCents:47000,mode:'recordOnly',successorId:'new',createdAt:now},payments:[{id:'p',installment:1,mode:'bank',accountId:'bank',paymentDate:'2026-12-02',amountInCents:5000,principalReductionInCents:3000,createdAt:now}]});

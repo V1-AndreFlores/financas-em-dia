@@ -56,15 +56,15 @@ export function renderStatementPdf(statement: FinancialStatement, sections: read
   const notices = statement.notices.filter(notice => {
     if (/^\d/.test(notice)) {
       if (notice.includes('conta(s)') && !sections.includes('summary') && !sections.includes('accounts')) return false;
-      if (notice.includes('dívida(s)') && !sections.includes('planning') && !sections.includes('debts')) return false;
-      if (notice.includes('ocorrência(s)') && !sections.includes('planning')) return false;
+      if (notice.includes('dívida(s)') && !sections.includes('debts')) return false;
+      if (notice.includes('ocorrência(s)')) return false;
     }
-    return !(notice.startsWith('Limite de geração') && !sections.includes('planning'));
+    return !notice.startsWith('Limite de geração');
   });
   return renderLocalReportPdf({ tables, subtitle: `Extrato financeiro ${detail === 'full' ? 'completo' : 'resumido'} | BRL`,
     reference: `Período: ${isoDateToBr(statement.options.start)} a ${isoDateToBr(statement.options.end)} | Posição: ${isoDateToBr(statement.options.asOf)}`,
     scope: STATEMENT_SECTIONS.filter(s => sections.includes(s.id)).map(s => s.label).join(' | '),
-    horizon: `Horizonte de projeção: ${statement.options.projectionCycles} ciclos. Valores ausentes não equivalem a zero.`, notices,
+    horizon: 'Valores ausentes não equivalem a zero.', notices,
     sectionLabel: section => STATEMENT_SECTIONS.find(s => s.id === section)!.label });
 }
 

@@ -3,10 +3,8 @@ import { addDaysToIso, addMonthsToIso, parseIsoDate } from '../../shared/utils/d
 import { getFinancialPeriod } from '../../shared/utils/financialPeriod';
 import { extendOpenEndedRecurringTransactions } from '../../shared/utils/transactionSeries';
 import { calculateAccountBalances } from './financialBalance';
-import { calculateInvoiceBalances, withCardPaymentTransactions } from './creditCardPayments';
-import { calculateCardInvoices } from './creditCardPurchases';
-import { debtHasSchedule, debtInstallments, debtOutstanding, withDebtPaymentTransactions } from './debtPayments';
-import { withIncomeTransactions } from './incomeManagement';
+import { buildConsolidatedMovements } from './financialConsolidation';
+import { debtHasSchedule, debtOutstanding } from './debtPayments';
 
 export type PlanningData = Pick<AppSnapshot, 'accounts' | 'categories' | 'transactions' | 'creditCards' | 'creditCardPurchases' | 'creditCardPayments' | 'debts' | 'incomeRecords' | 'budgets' | 'goals'>;
 export interface PlanningScenario {
@@ -48,21 +46,13 @@ export function buildFinancialPlan(data: PlanningData, asOf: string, startDay: n
   const horizonEnd = periods[months - 1]!.end;
   const generated = extendOpenEndedRecurringTransactions(data.transactions, horizonEnd);
   const projectedRecurrences = generated.filter(t => t.date <= horizonEnd);
-  const movements = withIncomeTransactions(withDebtPaymentTransactions(withCardPaymentTransactions(
-    [...data.transactions, ...projectedRecurrences], data.creditCardPayments ?? [], data.creditCards ?? []), data.debts ?? []), data.incomeRecords ?? [], data.categories);
+  const consolidated = buildConsolidatedMovements({...data, transactions: [...data.transactions, ...projectedRecurrences]}, asOf);
+  const movements = consolidated.cash;
   const accountMap = new Map(data.accounts.map(a => [a.id, a]));
   const bank = movements.filter(t => accountMap.has(t.accountId) && accountMap.get(t.accountId)!.type !== 'benefit');
   const operating = bank.filter(t => !t.transferId);
-  const invoices = calculateInvoiceBalances(calculateCardInvoices(data.creditCards ?? [], data.creditCardPurchases ?? []), data.creditCardPayments ?? [], asOf);
-  const commitments: { dueDate: string; amount: number; kind: 'card' | 'debt' | 'payroll' }[] = invoices.filter(i => i.outstandingInCents > 0)
-    .map(i => ({ dueDate: i.dueDate, amount: i.outstandingInCents, kind: 'card' }));
+  const commitments = consolidated.commitments.map(c => ({dueDate: c.date, amount: c.amount, kind: c.kind}));
   const debts = data.debts ?? [];
-  for (const debt of debts) {
-    if (debt.balanceDate > asOf) continue;
-    for (const item of debtInstallments(debt, asOf)) {
-      if (item.outstandingInCents > 0) commitments.push({ dueDate: item.dueDate, amount: item.outstandingInCents, kind: debt.isPayrollDeducted ? 'payroll' : 'debt' });
-    }
-  }
   const totalFor = (items: typeof operating, type: 'income' | 'expense', status?: 'paid' | 'pending') => sum(items.filter(t => t.type === type && (!status || t.status === status)).map(t => t.amountInCents));
   const priorPending = operating.filter(t => t.status === 'pending' && t.date < first.start);
   const latest = (dates: string[]) => dates.reduce<string | null>((max, d) => max === null || d > max ? d : max, null);

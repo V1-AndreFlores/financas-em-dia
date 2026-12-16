@@ -40,7 +40,6 @@ function AndroidStatementSection({ period }: { period: { start: string; end: str
   const [start, setStart] = useState('');
   const [end, setEnd] = useState('');
   const [detail, setDetail] = useState<StatementDetail>('summary');
-  const [cycles, setCycles] = useState(12);
   const [sections, setSections] = useState<StatementSection[]>(['summary']);
   const [preview, setPreview] = useState<Preview | null>(null);
   const [message, setMessage] = useState('');
@@ -59,7 +58,7 @@ function AndroidStatementSection({ period }: { period: { start: string; end: str
       if (!from || !to || from > to) throw new Error('Informe o período corretamente.');
       const source = store.getState();
       if (!source.app.isHydrated || AppState.currentState !== 'active') throw new Error('Exportação indisponível.');
-      const statement = buildFinancialStatement(dataFrom(source), { start: from, end: to, asOf: todayIsoDate(), financialMonthStartDay: source.settings.financialMonthStartDay, projectionCycles: cycles });
+      const statement = buildFinancialStatement(dataFrom(source), { start: from, end: to, asOf: todayIsoDate(), financialMonthStartDay: source.settings.financialMonthStartDay, projectionCycles: 12 });
       selectStatementTables(statement, sections, detail);
       setPreview({ statement, sections: [...sections], detail, source });
     } catch (error) { setMessage(error instanceof Error ? error.message : 'Não foi possível preparar o extrato.'); }
@@ -81,7 +80,7 @@ function AndroidStatementSection({ period }: { period: { start: string; end: str
   const tables = preview ? selectStatementTables(preview.statement, preview.sections, preview.detail) : [];
   return <View style={{ marginBottom: 16 }}>
     <AppButton title="Extrato financeiro em PDF" leadingIcon="document-text-outline" fullWidth disabled={!hydrated || busy} onPress={() => {
-      setStart(isoDateToBr(period.start)); setEnd(isoDateToBr(period.end)); choosePreset('summary'); setCycles(12); setPreview(null); setMessage(''); setVisible(true);
+      setStart(isoDateToBr(period.start)); setEnd(isoDateToBr(period.end)); choosePreset('summary'); setPreview(null); setMessage(''); setVisible(true);
     }} />
     <FinancialFormSheet visible={visible} title={preview ? 'Revisar extrato' : 'Extrato financeiro em PDF'} onClose={close} busy={busy} onRequestClose={close} bodyKey={preview ? 'preview' : 'selection'} footer={!preview && <AppButton title="Revisar extrato" fullWidth disabled={!sections.length || busy} onPress={review} />}>
         {!preview ? <>
@@ -96,13 +95,9 @@ function AndroidStatementSection({ period }: { period: { start: string; end: str
           <AppText variant="caption" color="muted">Resumo: totais consolidados. Extrato detalhado: inclui os lançamentos do período e as pendências fora dele. Outras seções só entram se você as selecionar.</AppText>
           <AppText variant="subtitle">Informações selecionadas</AppText>
           <AppText variant="caption">{STATEMENT_SECTIONS.filter(s => sections.includes(s.id)).map(s => s.label).join(' · ') || 'Nenhuma seção selecionada'}</AppText>
-          <AppText variant="caption" color="muted">O resumo contém totais consolidados de todos os módulos, mesmo quando o detalhamento correspondente está desmarcado.</AppText>
+          <AppText variant="caption" color="muted">O resumo inclui receitas, despesas, saldos e compromissos cadastrados, mesmo sem selecionar seus detalhes.</AppText>
           <DetailDisclosure title="Personalizar seções do PDF">
           {STATEMENT_SECTIONS.map(s => <FilterChip key={s.id} label={s.label} selected={sections.includes(s.id)} onPress={() => setSections(old => old.includes(s.id) ? old.filter(k => k !== s.id) : [...old, s.id])} />)}
-          {sections.includes('planning') && <>
-            <AppText variant="subtitle">Horizonte da projeção</AppText>
-            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>{[3, 6, 12].map(n => <FilterChip key={n} label={`${n} ciclos`} selected={cycles === n} onPress={() => setCycles(n)} />)}</View>
-          </>}
           </DetailDisclosure>
         </> : <>
           <AppText variant="caption" color="muted">Revisão antes de compartilhar</AppText>

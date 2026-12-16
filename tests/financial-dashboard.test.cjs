@@ -40,7 +40,7 @@ test('dashboard: benefícios, contas inativas, limite e transferências não con
 test('dashboard: pagamento parcial de fatura é saída única, saldo devedor separado e cartão inativo não disponibiliza crédito',()=>{
   const payment={id:'pay',cardId:card.id,dueDate:getCreditCardInvoiceDates(card,purchase.purchaseDate).dueDate,accountId:'bank',amountInCents:4000,paymentDate:'2026-11-10',createdAt:now};
   const d=dashboard({creditCards:[card,{...card,id:'inactive',isActive:false}],creditCardPurchases:[purchase,{...purchase,id:'future',purchaseDate:'2026-12-20'}],creditCardPayments:[payment]});
-  assert.equal(d.position.bankBalanceInCents,96000); assert.equal(d.projectedBank,96000);
+  assert.equal(d.position.bankBalanceInCents,96000); assert.equal(d.projectedBank,80000); assert.equal(d.bank.pendingExpenses,10000);
   assert.equal(d.cardUsed,26000); assert.equal(d.cardAvailable,74000); assert.equal(d.cardLimits[1].available,0);
   assert.equal(d.overdue.card,6000); assert.equal(d.upcoming.card,10000); assert.equal(d.commitments.card,16000);
 });

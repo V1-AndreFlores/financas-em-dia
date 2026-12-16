@@ -1,9 +1,9 @@
 {
   "project": "Finanças em Dia",
   "baselineVersion": "1.1.6",
-  "generatedAt": "2026-12-15T19:23:59.325Z",
+  "generatedAt": "2026-12-16T11:51:56.320Z",
   "algorithm": "SHA-256",
-  "fileCount": 276,
+  "fileCount": 278,
   "files": [
     {
       "path": ".gitignore",
@@ -282,8 +282,8 @@
     },
     {
       "path": "src/domain/services/financialAnalytics.ts",
-      "size": 9774,
-      "sha256": "b1158f0f314ed6e4e0edcc891fb2592e4f2c170d0c5062aab6f6adc81b0d3d2d"
+      "size": 9292,
+      "sha256": "4b36bcffbce1014af82ea9b75a73ed890fb8045178f8c81868738b092457399d"
     },
     {
       "path": "src/domain/services/financialBalance.ts",
@@ -291,19 +291,24 @@
       "sha256": "d3f8807ce74213453e83c05ddf9d6cf2fd697661f7ba60ccfeb3e2f1e406e860"
     },
     {
+      "path": "src/domain/services/financialConsolidation.ts",
+      "size": 3592,
+      "sha256": "bfa5b0a96b4e827536426c6c1dd6eda9f602ff2efffbba78dace0ba168076270"
+    },
+    {
       "path": "src/domain/services/financialDashboard.ts",
-      "size": 6877,
-      "sha256": "5c1128bb86c981d709ebd824e0efd5ed3ac5035750ac0fbd6bc72de0eb68a34a"
+      "size": 6115,
+      "sha256": "be1e3701ad641a775a0e95c45044a6e5405c005cd4336c62fc572e3df7c75468"
     },
     {
       "path": "src/domain/services/financialPlanning.ts",
-      "size": 9414,
-      "sha256": "691811c48253a0029f116fed40f63b1f9d309a5cdb7f0d98e8e5e86c3255937d"
+      "size": 8523,
+      "sha256": "2bb36400bb25d13f4d157349b7d1066972bc51bdefc11fa0b3df304eb947e143"
     },
     {
       "path": "src/domain/services/financialStatement.ts",
-      "size": 27131,
-      "sha256": "9b95e0f4035e0b2825c53886122b52b13168be38e7c8646634d35deb5c26f51e"
+      "size": 28050,
+      "sha256": "a3de246824386d47fbf74ec3e4ee3f2eb3823a762df9152c49d28a07c2ba7ad6"
     },
     {
       "path": "src/domain/services/goalManagement.ts",
@@ -317,8 +322,8 @@
     },
     {
       "path": "src/domain/services/housingHealth.ts",
-      "size": 5447,
-      "sha256": "5cd79abaeafdf1d150fff1fe54473e86083c415acd0257407c288ad97e6a8abd"
+      "size": 4962,
+      "sha256": "529e69e647976e3582305641329889dee596bfe8be29f799dc3dd5ed4dfd686a"
     },
     {
       "path": "src/domain/services/housingProjection.ts",
@@ -357,8 +362,8 @@
     },
     {
       "path": "src/domain/services/statementExport.ts",
-      "size": 2280,
-      "sha256": "2cc81f593a1eeab206d7a03db1072ec6a0cf214b37b543370a814ca8561b3f53"
+      "size": 1946,
+      "sha256": "fb5f78b4e0cd9a07e2e43553b8aee574aee35a43d501c659c335e31f921feb73"
     },
     {
       "path": "src/domain/services/subcategoryCatalog.ts",
@@ -552,8 +557,8 @@
     },
     {
       "path": "src/infrastructure/reports/statementPdf.ts",
-      "size": 11287,
-      "sha256": "35af97494fc05c82b6ca1ebfc97ea5a9a208e1622482593662f064779921158e"
+      "size": 11112,
+      "sha256": "46665d1ecdd240bcd9f5cf50d055da886eb9c827fe18a1fd1fe76df33f472f01"
     },
     {
       "path": "src/infrastructure/security/securityService.native.ts",
@@ -707,8 +712,8 @@
     },
     {
       "path": "src/presentation/components/DashboardExpenses.tsx",
-      "size": 12556,
-      "sha256": "46789f88a4a3597e73e882204988f52e53539bc245a40357abd304e6208cc98f"
+      "size": 12553,
+      "sha256": "d576be0624e25606ff54279ec4c03ca8c2d93bb475a1e647ab50bd43a06fcc36"
     },
     {
       "path": "src/presentation/components/DateInput.tsx",
@@ -797,8 +802,8 @@
     },
     {
       "path": "src/presentation/components/FinancialStatementSection.tsx",
-      "size": 10661,
-      "sha256": "658b5fa4eca461a7da5b69426a93a61fbacbf474ed324219b460488f2a3f97c6"
+      "size": 10239,
+      "sha256": "ed503b24232a0a681b99f52991d44a531d865056a4dc0cea3106d7edcc6d4b2f"
     },
     {
       "path": "src/presentation/components/FormTextInput.tsx",
@@ -812,8 +817,8 @@
     },
     {
       "path": "src/presentation/components/HomeOverview.tsx",
-      "size": 6426,
-      "sha256": "9f9fa5296ffd780d3bd59ec7539dffc1e74fed8a91d7301c1a4505d1a8d760e9"
+      "size": 6459,
+      "sha256": "6f15de437e738dd05c906d54e3bed8d31e1b4177dbf9d56f8adcd54306954e26"
     },
     {
       "path": "src/presentation/components/HousingCapacitySection.tsx",
@@ -937,8 +942,8 @@
     },
     {
       "path": "src/presentation/components/TransactionRow.tsx",
-      "size": 8651,
-      "sha256": "c7b4c6c39391fabae1998d473afdcb6fbcb88f06d7b012fab7e93dd02288f72d"
+      "size": 8874,
+      "sha256": "5dca80844fadd6b4a90ba52dedb1153fb3edd1edf2a28d2aa68bc33b61ae31f3"
     },
     {
       "path": "src/presentation/components/TransferFormModal.tsx",
@@ -972,8 +977,8 @@
     },
     {
       "path": "src/presentation/models/dailyExperience.ts",
-      "size": 3189,
-      "sha256": "fdb379303c57ca584abe97526baeb5a0add1c28de28dd7c9eb6e5362b7afdb33"
+      "size": 3307,
+      "sha256": "3abf3c2fc44dff558bc595964bf1c7d077509166db1abee5b3367cae96faeee8"
     },
     {
       "path": "src/presentation/models/dashboardExpenses.ts",
@@ -1057,8 +1062,8 @@
     },
     {
       "path": "src/presentation/screens/TransactionsScreen.tsx",
-      "size": 35740,
-      "sha256": "880d021d82ffde38ac141c96dce91945a9a9629afa8056c01621340cca38c080"
+      "size": 36350,
+      "sha256": "c37cc7a2368be4ec1c146714f37bda5f8a2195ee215b41e8c26e8572ac03ee3b"
     },
     {
       "path": "src/presentation/theme/AppThemeProvider.tsx",
@@ -1117,8 +1122,8 @@
     },
     {
       "path": "tests/budget-management.test.cjs",
-      "size": 11974,
-      "sha256": "64e0ba0fd6db4d289ffc0106f26ddb8d3b97d38cf21e7bdfdb8221b19d8c3118"
+      "size": 11984,
+      "sha256": "9481d7bb83e320015f493e5bbe96b2ab5e02bf830ee68bcf0e18efc88384c0af"
     },
     {
       "path": "tests/category-management.test.cjs",
@@ -1182,13 +1187,18 @@
     },
     {
       "path": "tests/financial-analytics.test.cjs",
-      "size": 9000,
-      "sha256": "2a895c8079a9f55ad4813cf4e7133bf4cdbb24ee7f24b2f2c502e83cb6069934"
+      "size": 9087,
+      "sha256": "991edd02e8c7c1183e3875a11cc7316d0eaff7338c38f2f060c4c50a5d3d4044"
+    },
+    {
+      "path": "tests/financial-consolidation.test.cjs",
+      "size": 10993,
+      "sha256": "4002a2ee1ee19483196e2ff55c28e08eb1decc3a5a787ad382954b01b518d32b"
     },
     {
       "path": "tests/financial-dashboard.test.cjs",
-      "size": 8245,
-      "sha256": "3cd8ea23274a4ac67dea53671a7ee3eff2497e4324ce48396710fa822f9e2c50"
+      "size": 8289,
+      "sha256": "a8ad24a1e65fb837de65f61db1fc84a7e0622f275a9616265e65f492071d3e2c"
     },
     {
       "path": "tests/financial-planning.test.cjs",
@@ -1197,13 +1207,13 @@
     },
     {
       "path": "tests/financial-statement.test.cjs",
-      "size": 10439,
-      "sha256": "a79b3622efbfc6a2c52f282ab4bf72407fd14c08d8d52c9c8ee09ec500a41b4f"
+      "size": 10616,
+      "sha256": "bf1ae9a71d5982dbb220b8364d9fbe8d1380e9abed525acd13c2cf4812c12e1f"
     },
     {
       "path": "tests/goal-management.test.cjs",
-      "size": 10159,
-      "sha256": "e00afabed75051fed73ba8de5774aaec1a545901c9a02c977086fa18f1904d74"
+      "size": 10181,
+      "sha256": "3e0c2596e3965a33cb85b5c6b1d16c5ceff7d69902e9802941d7b131254c7f9c"
     },
     {
       "path": "tests/income-management.test.cjs",
@@ -1217,8 +1227,8 @@
     },
     {
       "path": "tests/integrated-financial-modules.test.cjs",
-      "size": 6962,
-      "sha256": "4a4d79f7c5547bfd9856c64ccdf4e68f743a7cf64e847f66091740120160640f"
+      "size": 7085,
+      "sha256": "80f6473dab263f8ca060a7a236c8c46618f9d5e1200de088eb98a15dfba0aa50"
     },
     {
       "path": "tests/mcmv-housing-capacity.test.cjs",
@@ -1272,8 +1282,8 @@
     },
     {
       "path": "tests/statement-pdf.test.cjs",
-      "size": 9967,
-      "sha256": "07c7464c7499f8644bbb9a88f5bfad0464f6ab256477c8913dc601146cf6d000"
+      "size": 11466,
+      "sha256": "f69cb9fc4b8f37daa2a28c459a92c40ed6d06149a2597dde5c5476008aea46a8"
     },
     {
       "path": "tests/subcategory-management.test.cjs",
@@ -1312,8 +1322,8 @@
     },
     {
       "path": "tests/ux-card-invoice-mode.test.cjs",
-      "size": 20759,
-      "sha256": "601157bb78b9dba2292aa8382a9c3ed4ba8902f96136521ee2fce7c79a790036"
+      "size": 20955,
+      "sha256": "aec285f601ec92339fa07fff7e8f495e76a66b6892345bf8172a315400e47e10"
     },
     {
       "path": "tests/ux-daily-experience.test.cjs",

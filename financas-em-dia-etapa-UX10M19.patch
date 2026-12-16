@@ -1,0 +1,207 @@
+diff --git a/src/domain/services/financialStatement.ts b/src/domain/services/financialStatement.ts
+index d19a968..abc9cd8 100644
+--- a/src/domain/services/financialStatement.ts
++++ b/src/domain/services/financialStatement.ts
+@@ -115,7 +115,7 @@ export function buildFinancialStatement(data: PlanningData, options: StatementOp
+     ['Cheque especial utilizado', summary.overdraftUsedInCents], ['Cheque especial disponível (não é renda)', summary.overdraftAvailableInCents],
+     ['Saldo devedor atualizado informado', sum(debts.map(d => debtOutstanding(d, asOf)))],
+   ]);
+-  add('accounts', 'accounts', 'Contas e benefícios', position, [text('Conta'), text('Tipo'), text('Ativa'), date('Data de abertura'), money('Saldo inicial'), money('Saldo efetivado'), money('Créditos pendentes até referência'), money('Débitos pendentes até referência'), money('Saldo projetado até referência'), money('Limite contratado'), money('Limite usado'), money('Limite disponível')], balances.map(b => {
++  add('accounts', 'accounts', 'Contas', `${position}; carteiras de benefícios antigas, quando existentes, são identificadas separadamente`, [text('Conta'), text('Tipo'), text('Ativa'), date('Data de abertura'), money('Saldo inicial'), money('Saldo efetivado'), money('Créditos pendentes até referência'), money('Débitos pendentes até referência'), money('Saldo projetado até referência'), money('Limite contratado'), money('Limite usado'), money('Limite disponível')], balances.map(b => {
+     const a = accounts.get(b.accountId)!;
+     return [account(a.id), accountTypes[a.type], yesNo(a.isActive), a.initialBalanceDate, a.initialBalanceInCents, b.hasOpeningBalance ? b.balanceInCents : null, b.pendingIncomeInCents, b.pendingExpensesInCents, b.hasOpeningBalance ? b.projectedBalanceInCents : null, a.type === 'benefit' ? null : b.overdraftLimitInCents, a.type === 'benefit' || !b.hasOpeningBalance ? null : b.overdraftUsedInCents, a.type === 'benefit' || !b.hasOpeningBalance ? null : b.overdraftAvailableInCents];
+   }));
+@@ -178,13 +178,13 @@ export function buildFinancialStatement(data: PlanningData, options: StatementOp
+   add('goal-contributions', 'goals', 'Contribuições e retiradas de metas', `${period}; registros até a data de referência, sem movimentação bancária adicional.`, [text('Meta'), date('Data'), text('Operação'), money('Valor')], goalRows.flatMap(g => g.contributions.filter(e => within(e.date) && e.date <= asOf).map(e => [goalRefs.get(g.id)!, e.date, e.kind === 'deposit' ? 'Contribuição' : 'Retirada', e.amountInCents])));
+   const notices = [
+     'Dados cadastrados manualmente; não constituem extrato bancário oficial. Relatório de leitura, sem alteração da base.',
+-    'Período do fluxo, posição na referência e horizonte da projeção são independentes. Valores monetários em BRL; dados ausentes são nulos, não zero.',
++    'O período do fluxo e a posição na referência são independentes. Valores monetários em BRL; dados ausentes são nulos, não zero.',
+     'Receitas e despesas do período excluem transferências; benefícios ficam separados. Saldo inclui contas inativas e abertura na data cadastrada. Movimentos anteriores à abertura não alteram o saldo inicial.',
+     'Faturas e parcelas diretas em aberto integram as despesas previstas na data de vencimento. Compras e pagamentos não são somados novamente ao compromisso; pagamentos efetivos entram na data da baixa.',
+     'Registros já contabilizados dependem de classificação manual. Não há conciliação automática; lançamentos manuais correspondentes podem duplicar valores se classificados incorretamente.',
+     'O saldo previsto inclui compromissos anteriores ao período ainda em aberto. Consignados não são descontados novamente da renda líquida. Compromissos sem conta definida não são atribuídos a contas individuais. Limites de crédito não são patrimônio.',
+     'Cronogramas nominais não equivalem ao saldo devedor. Não há estimativa automática de juros futuros, nem reconstrução de versões anteriores dos cadastros.',
+-    'Datas de último vencimento não garantem quitação. Salários futuros exigem cadastro; projeção usa apenas valores registrados e recorrências abertas estimadas. Compras com data futura podem integrar os compromissos projetados, mas não o limite utilizado na referência.',
++    'Datas de vencimento não garantem quitação. Receitas futuras dependem dos registros cadastrados. Compras com data futura podem integrar os compromissos previstos, mas não o limite utilizado na referência.',
+     'Notas livres, identificadores internos e configurações de segurança não integram o relatório. Nomes e descrições cadastrados ainda podem conter informações pessoais.',
+   ];
+   if (summary.unknownAccountCount) notices.push(`${summary.unknownAccountCount} conta(s) sem abertura na referência: saldo consolidado parcial.`);
+diff --git a/src/domain/services/statementExport.ts b/src/domain/services/statementExport.ts
+index c56af38..67e4c17 100644
+--- a/src/domain/services/statementExport.ts
++++ b/src/domain/services/statementExport.ts
+@@ -2,12 +2,11 @@ import type { FinancialStatement, StatementCell, StatementColumn, StatementSecti
+ import { isoDateToBr } from '../../shared/utils/date';
+ 
+ export const STATEMENT_SECTIONS: { id: StatementSection; label: string }[] = [
+-  { id: 'summary', label: 'Resumo financeiro' }, { id: 'accounts', label: 'Contas e benefícios' },
+-  { id: 'movements', label: 'Receitas, despesas e lançamentos' }, { id: 'income', label: 'Salários e receitas complementares' },
++  { id: 'summary', label: 'Resumo financeiro' }, { id: 'accounts', label: 'Contas' },
++  { id: 'movements', label: 'Receitas, despesas e lançamentos' },
+   { id: 'cards', label: 'Cartões, faturas e compras' }, { id: 'debts', label: 'Dívidas e empréstimos' },
+-  { id: 'planning', label: 'Planejamento e projeções' }, { id: 'budgets', label: 'Orçamentos por categoria' }, { id: 'goals', label: 'Metas financeiras' },
+ ];
+-const SUMMARY_TABLES = new Set(['flow-summary', 'position-summary', 'accounts', 'category-totals', 'income-composition', 'card-limits', 'invoices', 'debts', 'planning', 'planning-commitments', 'planning-dates', 'budgets', 'goals']);
++const SUMMARY_TABLES = new Set(['flow-summary', 'position-summary', 'accounts', 'category-totals', 'card-limits', 'invoices', 'debts']);
+ export type StatementDetail = 'summary' | 'full';
+ export function selectStatementTables(statement: FinancialStatement, sections: readonly StatementSection[], detail: StatementDetail): StatementTable[] {
+   if (detail !== 'summary' && detail !== 'full' || sections.length === 0 || sections.some(s => !STATEMENT_SECTIONS.some(v => v.id === s))) throw new Error('Selecione informações válidas para exportação.');
+diff --git a/src/infrastructure/reports/statementPdf.ts b/src/infrastructure/reports/statementPdf.ts
+index 281de53..5790380 100644
+--- a/src/infrastructure/reports/statementPdf.ts
++++ b/src/infrastructure/reports/statementPdf.ts
+@@ -56,15 +56,15 @@ export function renderStatementPdf(statement: FinancialStatement, sections: read
+   const notices = statement.notices.filter(notice => {
+     if (/^\d/.test(notice)) {
+       if (notice.includes('conta(s)') && !sections.includes('summary') && !sections.includes('accounts')) return false;
+-      if (notice.includes('dívida(s)') && !sections.includes('planning') && !sections.includes('debts')) return false;
+-      if (notice.includes('ocorrência(s)') && !sections.includes('planning')) return false;
++      if (notice.includes('dívida(s)') && !sections.includes('debts')) return false;
++      if (notice.includes('ocorrência(s)')) return false;
+     }
+-    return !(notice.startsWith('Limite de geração') && !sections.includes('planning'));
++    return !notice.startsWith('Limite de geração');
+   });
+   return renderLocalReportPdf({ tables, subtitle: `Extrato financeiro ${detail === 'full' ? 'completo' : 'resumido'} | BRL`,
+     reference: `Período: ${isoDateToBr(statement.options.start)} a ${isoDateToBr(statement.options.end)} | Posição: ${isoDateToBr(statement.options.asOf)}`,
+     scope: STATEMENT_SECTIONS.filter(s => sections.includes(s.id)).map(s => s.label).join(' | '),
+-    horizon: `Horizonte de projeção: ${statement.options.projectionCycles} ciclos. Valores ausentes não equivalem a zero.`, notices,
++    horizon: 'Valores ausentes não equivalem a zero.', notices,
+     sectionLabel: section => STATEMENT_SECTIONS.find(s => s.id === section)!.label });
+ }
+ 
+diff --git a/src/presentation/components/FinancialStatementSection.tsx b/src/presentation/components/FinancialStatementSection.tsx
+index e1484d7..3691bd1 100644
+--- a/src/presentation/components/FinancialStatementSection.tsx
++++ b/src/presentation/components/FinancialStatementSection.tsx
+@@ -40,7 +40,6 @@ function AndroidStatementSection({ period }: { period: { start: string; end: str
+   const [start, setStart] = useState('');
+   const [end, setEnd] = useState('');
+   const [detail, setDetail] = useState<StatementDetail>('summary');
+-  const [cycles, setCycles] = useState(12);
+   const [sections, setSections] = useState<StatementSection[]>(['summary']);
+   const [preview, setPreview] = useState<Preview | null>(null);
+   const [message, setMessage] = useState('');
+@@ -59,7 +58,7 @@ function AndroidStatementSection({ period }: { period: { start: string; end: str
+       if (!from || !to || from > to) throw new Error('Informe o período corretamente.');
+       const source = store.getState();
+       if (!source.app.isHydrated || AppState.currentState !== 'active') throw new Error('Exportação indisponível.');
+-      const statement = buildFinancialStatement(dataFrom(source), { start: from, end: to, asOf: todayIsoDate(), financialMonthStartDay: source.settings.financialMonthStartDay, projectionCycles: cycles });
++      const statement = buildFinancialStatement(dataFrom(source), { start: from, end: to, asOf: todayIsoDate(), financialMonthStartDay: source.settings.financialMonthStartDay, projectionCycles: 12 });
+       selectStatementTables(statement, sections, detail);
+       setPreview({ statement, sections: [...sections], detail, source });
+     } catch (error) { setMessage(error instanceof Error ? error.message : 'Não foi possível preparar o extrato.'); }
+@@ -81,7 +80,7 @@ function AndroidStatementSection({ period }: { period: { start: string; end: str
+   const tables = preview ? selectStatementTables(preview.statement, preview.sections, preview.detail) : [];
+   return <View style={{ marginBottom: 16 }}>
+     <AppButton title="Extrato financeiro em PDF" leadingIcon="document-text-outline" fullWidth disabled={!hydrated || busy} onPress={() => {
+-      setStart(isoDateToBr(period.start)); setEnd(isoDateToBr(period.end)); choosePreset('summary'); setCycles(12); setPreview(null); setMessage(''); setVisible(true);
++      setStart(isoDateToBr(period.start)); setEnd(isoDateToBr(period.end)); choosePreset('summary'); setPreview(null); setMessage(''); setVisible(true);
+     }} />
+     <FinancialFormSheet visible={visible} title={preview ? 'Revisar extrato' : 'Extrato financeiro em PDF'} onClose={close} busy={busy} onRequestClose={close} bodyKey={preview ? 'preview' : 'selection'} footer={!preview && <AppButton title="Revisar extrato" fullWidth disabled={!sections.length || busy} onPress={review} />}>
+         {!preview ? <>
+@@ -96,13 +95,9 @@ function AndroidStatementSection({ period }: { period: { start: string; end: str
+           <AppText variant="caption" color="muted">Resumo: totais consolidados. Extrato detalhado: inclui os lançamentos do período e as pendências fora dele. Outras seções só entram se você as selecionar.</AppText>
+           <AppText variant="subtitle">Informações selecionadas</AppText>
+           <AppText variant="caption">{STATEMENT_SECTIONS.filter(s => sections.includes(s.id)).map(s => s.label).join(' · ') || 'Nenhuma seção selecionada'}</AppText>
+-          <AppText variant="caption" color="muted">O resumo contém totais consolidados de todos os módulos, mesmo quando o detalhamento correspondente está desmarcado.</AppText>
++          <AppText variant="caption" color="muted">O resumo inclui receitas, despesas, saldos e compromissos cadastrados, mesmo sem selecionar seus detalhes.</AppText>
+           <DetailDisclosure title="Personalizar seções do PDF">
+           {STATEMENT_SECTIONS.map(s => <FilterChip key={s.id} label={s.label} selected={sections.includes(s.id)} onPress={() => setSections(old => old.includes(s.id) ? old.filter(k => k !== s.id) : [...old, s.id])} />)}
+-          {sections.includes('planning') && <>
+-            <AppText variant="subtitle">Horizonte da projeção</AppText>
+-            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>{[3, 6, 12].map(n => <FilterChip key={n} label={`${n} ciclos`} selected={cycles === n} onPress={() => setCycles(n)} />)}</View>
+-          </>}
+           </DetailDisclosure>
+         </> : <>
+           <AppText variant="caption" color="muted">Revisão antes de compartilhar</AppText>
+diff --git a/tests/budget-management.test.cjs b/tests/budget-management.test.cjs
+index d7f4018..10e4e8b 100644
+--- a/tests/budget-management.test.cjs
++++ b/tests/budget-management.test.cjs
+@@ -65,11 +65,11 @@ test('orçamentos: backup mantém ciclos, aceita formato anterior e limpeza remo
+   assert.throws(()=>validateRecoveryBackup(createRecoveryBackup({...snapshot,budgets:[b('orphan','missing')]})));
+   assert.throws(()=>validateRecoveryBackup(createRecoveryBackup({...snapshot,budgets:[{...b('food'),extra:1}]})));
+ });
+-test('orçamentos: extrato inclui ciclos inteiros intersectados, respeita seleção e não inclui IDs internos',()=>{
++test('orçamentos: modelo histórico preserva ciclos inteiros, mas não é exportável pela interface atual',()=>{
+   const snapshot=data({budgets:[b('internal-id','category-food','2026-11-20'),b('other-id','category-home','2027-01-01')],transactions:[t('past',1000,'2026-11-25'),t('current',2000,'2026-12-10')]});
+   const r=buildFinancialStatement(snapshot,{start:'2026-12-01',end:'2026-12-13',asOf:today,financialMonthStartDay:1,projectionCycles:3});
+-  const table=selectStatementTables(r,['budgets'],'summary')[0];assert.equal(table.rows.length,1);assert.deepEqual(table.rows[0].slice(1,5),['2026-11-20','2026-12-19',10000,3000]);assert.ok(!JSON.stringify(table).includes('internal-id'));
+-  assert.ok(!selectStatementTables(r,['summary'],'full').some(t=>t.section==='budgets'));assert.match(renderStatementPdf(r,['budgets'],'full'),/^%PDF-1.4/);
++  const table=r.tables.find(t=>t.id==='budgets');assert.equal(table.rows.length,1);assert.deepEqual(table.rows[0].slice(1,5),['2026-11-20','2026-12-19',10000,3000]);assert.ok(!JSON.stringify(table).includes('internal-id'));
++  assert.ok(!selectStatementTables(r,['summary'],'full').some(t=>t.section==='budgets'));assert.throws(()=>renderStatementPdf(r,['budgets'],'full'),/Selecione informações válidas/);
+ });
+ test('orçamentos: persistência atômica, revisão obsoleta, proteção das categorias, restauração e limpeza',async()=>{
+   let persisted,fail=false;const load=Module._load;
+diff --git a/tests/goal-management.test.cjs b/tests/goal-management.test.cjs
+index 11f2d90..8eaa244 100644
+--- a/tests/goal-management.test.cjs
++++ b/tests/goal-management.test.cjs
+@@ -55,13 +55,13 @@ test('metas: backup anterior e novo, limpeza, integridade e ausência de movimen
+   assert.throws(()=>validateRecoveryBackup(createRecoveryBackup({...snapshot,goals:[goal([event('e',0)])]})));
+   assert.deepEqual(buildFinancialPlan(snapshot,today,1,3),buildFinancialPlan(base,today,1,3));
+ });
+-test('metas: PDF resumo e completo, contribuições no período, posição independente e seleção explícita',()=>{
++test('metas: modelo histórico mantém contribuições e posição independente, sem exportação na interface atual',()=>{
+   const snapshot={...base,goals:[goal([event('e1',1000,'2026-11-05'),event('e2',3000),event('e3',1000,'2026-12-14')])]};
+   const before=clone(snapshot),r=buildFinancialStatement(snapshot,{start:'2026-12-01',end:'2026-12-31',asOf:today,financialMonthStartDay:1,projectionCycles:3});
+-  const summary=selectStatementTables(r,['goals'],'summary');assert.equal(summary.length,1);assert.equal(summary[0].rows[0][5],4000);
+-  const tables=selectStatementTables(r,['goals'],'full');assert.equal(tables.length,2);assert.equal(tables[1].rows.length,1);assert.equal(tables[1].rows[0][3],3000);
++  const summary=r.tables.filter(t=>t.id==='goals');assert.equal(summary.length,1);assert.equal(summary[0].rows[0][5],4000);
++  const tables=r.tables.filter(t=>t.section==='goals');assert.equal(tables.length,2);assert.equal(tables[1].rows.length,1);assert.equal(tables[1].rows[0][3],3000);
+   assert.ok(!JSON.stringify(tables).includes('goal-internal'));assert.ok(!selectStatementTables(r,['summary'],'full').some(t=>t.section==='goals'));
+-  assert.match(renderStatementPdf(r,['goals'],'full'),/^%PDF-1.4/);assert.deepEqual(snapshot,before);
++  assert.throws(()=>renderStatementPdf(r,['goals'],'full'),/Selecione informações válidas/);assert.deepEqual(snapshot,before);
+ });
+ test('metas: persistência atômica, falha, revisão obsoleta, restauração e reset',async()=>{
+   let persisted,fail=false;const load=Module._load;
+diff --git a/tests/integrated-financial-modules.test.cjs b/tests/integrated-financial-modules.test.cjs
+index 0e694f4..860e397 100644
+--- a/tests/integrated-financial-modules.test.cjs
++++ b/tests/integrated-financial-modules.test.cjs
+@@ -48,7 +48,8 @@ test('integração: caixa, cartões, dívidas, salários, benefícios, orçament
+   assert.equal(get('flow-summary','Despesas bancárias efetivadas'),20000);assert.equal(get('position-summary','Saldo bancário contábil (inclui inativas)'),145000);
+   assert.deepEqual(buildBudgetProgress(snapshot,snapshot.budgets,date).map(x=>x.paid),[10000,10000]);
+   assert.equal(buildGoalProgress(snapshot.goals,date)[0].accumulated,20000);
+-  assert.equal(selectStatementTables(report,['budgets','goals'],'full').length,3);
++  assert.equal(report.tables.filter(t=>['budgets','goals'].includes(t.section)).length,3);
++  assert.throws(()=>selectStatementTables(report,['budgets','goals'],'full'),/Selecione informações válidas/);
+   const pdf=renderStatementPdf(report,STATEMENT_SECTIONS.map(x=>x.id),'full');assert.match(pdf,/^%PDF-1.4/);assert.match(pdf,/%%EOF\n$/);
+   assert.deepEqual(clone(snapshot),before);
+ });
+diff --git a/tests/statement-pdf.test.cjs b/tests/statement-pdf.test.cjs
+index f02d2d1..dd6d35a 100644
+--- a/tests/statement-pdf.test.cjs
++++ b/tests/statement-pdf.test.cjs
+@@ -38,6 +38,29 @@ test('PDF: seleção de seções e formato resumido excluem detalhes não autori
+   assert.ok(text.includes('Resumo financeiro')); assert.ok(!text.includes('Contratos de dívida'));
+   checkXref(pdf);
+ });
++test('PDF: catálogo atual oferece cinco seções e bloqueia módulos descontinuados',()=>{
++  const s=model();
++  assert.deepEqual(all,['summary','accounts','movements','cards','debts']);
++  assert.equal(STATEMENT_SECTIONS.find(x=>x.id==='accounts').label,'Contas');
++  const retired=['income','planning','budgets','goals'];
++  for (const id of retired) {
++    assert.ok(s.tables.some(t=>t.section===id));
++    for (const detail of ['summary','full']) {
++      assert.throws(()=>selectStatementTables(s,['summary',id],detail),/Selecione informações válidas/);
++      assert.throws(()=>renderStatementPdf(s,[id],detail),/Selecione informações válidas/);
++    }
++  }
++  for (const detail of ['summary','full']) {
++    const selected=selectStatementTables(s,all,detail);
++    assert.deepEqual([...new Set(selected.map(t=>t.section))],all);
++    const pdf=renderStatementPdf(s,all,detail); checkXref(pdf);
++    const text=extractHex(pdf);
++    for (const obsolete of ['Contas e benefícios','Salários e receitas complementares','Composição de renda','Planejamento e projeções','Horizonte de projeção','Projeção financeira por ciclo','Orçamentos por categoria','Metas financeiras']) assert.ok(!text.includes(obsolete),obsolete);
++  }
++  const ui=fs.readFileSync(require('node:path').join(__dirname,'../src/presentation/components/FinancialStatementSection.tsx'),'utf8');
++  assert.match(ui,/STATEMENT_SECTIONS.map/);
++  assert.doesNotMatch(ui,/Horizonte da projeção|setCycles/);
++});
+ test('PDF: valores monetários exatos, datas brasileiras, nulos e razões',()=>{
+   const c = format=>({label:'Valor',format});
+   assert.equal(formatStatementCell(-123456,c('money')),'-R$ 1.234,56');

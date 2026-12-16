@@ -116,7 +116,7 @@ export function DashboardExpenses({ data, cycleStart, today, hidden }: { data: P
         </Pressable>}
         {view.root && <Pressable accessibilityRole="button" onPress={()=>selectRoot(dashboardAll)} style={styles.action}><Ionicons name="arrow-back" color={theme.colors.primary} size={17}/><AppText color="primary" variant="caption">Voltar para categorias</AppText></Pressable>}
         <View style={[styles.insight,{backgroundColor:theme.colors.surfaceSecondary}]}><Ionicons name="trending-up-outline" color={theme.colors.primary} size={19}/><AppText variant="caption" style={{flex:1}}>{view.root?'Maior subcategoria':'Maior categoria'}: <AppText variant="caption" style={styles.name}>{view.rows[0]?.name}</AppText></AppText></View>
-        <AppText variant="caption" color="muted" style={styles.note}>Despesas bancárias do ciclo. Pagamentos de faturas entram em Outros; compras não são somadas novamente.</AppText>
+        <AppText variant="caption" color="muted" style={styles.note}>Despesas bancárias do ciclo. Faturas e parcelas entram em Outros; compras não são somadas novamente.</AppText>
       </>}
     </>}
   </AppCard>;

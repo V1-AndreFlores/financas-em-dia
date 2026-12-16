@@ -3,7 +3,7 @@ import { isoDateToBr, todayIsoDate } from '../../shared/utils/date';
 import { Pressable, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 
-import type { FinancialTransaction } from '../../domain/entities/Transaction';
+import type { ConsolidatedMovement } from '../../domain/services/financialConsolidation';
 import { formatCurrency } from '../../shared/utils/currency';
 import { getTransactionSeriesLabel } from '../../shared/utils/transactionSeries';
 import { transactionCategoryIcon, transactionDisplayStatus } from '../models/transactionList';
@@ -12,7 +12,7 @@ import { AppText } from './AppText';
 import { useAppTheme } from '../theme/AppThemeProvider';
 
 interface TransactionRowProps {
-  transaction: FinancialTransaction & { cardPaymentId?: string; debtPaymentId?: string; incomeReceiptId?: string };
+  transaction: ConsolidatedMovement;
   categoryName: string;
   category?: Category;
   parentCategory?: Category;
@@ -42,12 +42,12 @@ export function TransactionRow({
   const status = transactionDisplayStatus(transaction, todayIsoDate());
 
   if (card) {
-    const customIcon=!transaction.transferId&&!transaction.cardPaymentId&&!transaction.debtPaymentId&&classification?categoryVisualIcon(classification,parentCategory):undefined;
-    const customColor=!transaction.transferId&&!transaction.cardPaymentId&&!transaction.debtPaymentId?classification?.color:undefined;
+    const customIcon=!transaction.commitment&&!transaction.transferId&&!transaction.cardPaymentId&&!transaction.debtPaymentId&&classification?categoryVisualIcon(classification,parentCategory):undefined;
+    const customColor=!transaction.commitment&&!transaction.transferId&&!transaction.cardPaymentId&&!transaction.debtPaymentId?classification?.color:undefined;
     const statusColor = theme.colors[status.tone];
     const stacked = width / Math.max(1, fontScale) < 365 || formatCurrency(transaction.amountInCents).length > 17;
-    const category = transaction.debtPaymentId ? 'Dívida' : transaction.cardPaymentId ? 'Fatura' : transaction.transferId ? (isExpense ? 'Transferência enviada' : 'Transferência recebida') : categoryName;
-    const managed = transaction.incomeReceiptId || transaction.debtPaymentId || transaction.cardPaymentId;
+    const category = transaction.commitment ? (transaction.commitment.kind === 'card' ? 'Fatura de cartão' : 'Parcela de dívida') : transaction.debtPaymentId ? 'Dívida' : transaction.cardPaymentId ? 'Fatura' : transaction.transferId ? (isExpense ? 'Transferência enviada' : 'Transferência recebida') : categoryName;
+    const managed = transaction.commitment || transaction.incomeReceiptId || transaction.debtPaymentId || transaction.cardPaymentId;
     return <Pressable
       onPress={onPress}
       accessibilityRole={selected !== undefined ? 'checkbox' : onPress ? 'button' : undefined}
@@ -55,7 +55,7 @@ export function TransactionRow({
       style={({ pressed }) => [cardStyles.card, { backgroundColor: selected ? theme.colors.accentSurface : theme.colors.surface, borderColor: selected ? theme.colors.primary : theme.colors.border, opacity: pressed && onPress ? 0.8 : 1 }]}
     >
       <View style={[cardStyles.icon, { backgroundColor: `${color}18` }]}>
-        <Ionicons name={selected !== undefined ? (selected ? 'checkbox-outline' : 'square-outline') : (customIcon??transactionCategoryIcon({...transaction,categoryId:parentCategory?.id??transaction.categoryId}))} size={25} color={color}/>
+        <Ionicons name={selected !== undefined ? (selected ? 'checkbox-outline' : 'square-outline') : (transaction.commitment ? (transaction.commitment.kind === 'card' ? 'card-outline' : 'cash-outline') : customIcon??transactionCategoryIcon({...transaction,categoryId:parentCategory?.id??transaction.categoryId}))} size={25} color={color}/>
       </View>
       <View style={[cardStyles.main, stacked && cardStyles.stacked]}>
         <View style={cardStyles.text}>

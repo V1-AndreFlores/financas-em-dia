@@ -3,11 +3,9 @@ import { addMonthsToIso, parseIsoDate } from '../../shared/utils/date';
 import { getFinancialPeriod } from '../../shared/utils/financialPeriod';
 import { extendOpenEndedRecurringTransactions } from '../../shared/utils/transactionSeries';
 import { calculateAccountBalances } from './financialBalance';
-import { calculateCardInvoices } from './creditCardPurchases';
-import { calculateInvoiceBalances, withCardPaymentTransactions } from './creditCardPayments';
-import { debtHasSchedule, debtInstallments, debtOutstanding, withDebtPaymentTransactions } from './debtPayments';
+import { buildConsolidatedMovements } from './financialConsolidation';
+import { debtHasSchedule, debtOutstanding } from './debtPayments';
 import { summarizeDebtPayoffs } from './debtManagement';
-import { withIncomeTransactions } from './incomeManagement';
 
 function sum(values: number[]): number {
   return values.reduce((total, value) => {
@@ -24,11 +22,10 @@ export function buildHousingHealth(data: PlanningData, today: string, startDay: 
   const period = getFinancialPeriod(date, startDay);
   const accounts = data.accounts.filter(a => a.type !== 'benefit');
   const bankIds = new Set(accounts.map(a => a.id));
-  const cards = data.creditCards ?? [], debts = data.debts ?? [];
+  const debts = data.debts ?? [];
   const generated = extendOpenEndedRecurringTransactions(data.transactions, period.end);
-  const movements = withIncomeTransactions(withDebtPaymentTransactions(withCardPaymentTransactions(
-    [...data.transactions, ...generated], data.creditCardPayments ?? [], cards), debts), data.incomeRecords ?? [], data.categories)
-    .filter(t => bankIds.has(t.accountId));
+  const consolidated = buildConsolidatedMovements({...data, transactions: [...data.transactions, ...generated]}, today);
+  const movements = consolidated.cash.filter(t => bankIds.has(t.accountId));
   const operating = movements.filter(t => !t.transferId);
   const totals = (items: typeof operating) => ({
     income: sum(items.filter(t => t.type === 'income').map(t => t.amountInCents)),
@@ -50,10 +47,8 @@ export function buildHousingHealth(data: PlanningData, today: string, startDay: 
   } : null;
   const current = totals(operating.filter(t => t.date >= period.start && t.date <= period.end));
   const priorPending = sum(operating.filter(t => t.type === 'expense' && t.status === 'pending' && t.date < period.start).map(t => t.amountInCents));
-  const invoices = calculateInvoiceBalances(calculateCardInvoices(cards, data.creditCardPurchases ?? [], today), data.creditCardPayments ?? [], today);
-  const cardDue = sum(invoices.filter(i => i.dueDate <= period.end).map(i => i.outstandingInCents));
-  const directDebtDue = sum(debts.filter(d => !d.isPayrollDeducted && d.balanceDate <= today)
-    .flatMap(d => debtInstallments(d, today).filter(i => i.dueDate <= period.end).map(i => i.outstandingInCents)));
+  const cardDue = sum(consolidated.commitments.filter(c => c.kind === 'card' && c.date <= period.end).map(c => c.amount));
+  const directDebtDue = sum(consolidated.commitments.filter(c => c.kind === 'debt' && c.date <= period.end).map(c => c.amount));
   // Record-only payments are already included in cash or were paid elsewhere. Payroll installments are not a new cash debit.
   const expense = sum([current.ordinary, current.card, current.debt, priorPending, cardDue, directDebtDue]);
   const balances = calculateAccountBalances(accounts, movements, today);
@@ -68,5 +63,5 @@ export function buildHousingHealth(data: PlanningData, today: string, startDay: 
   return { period, history, observedMonths, average, current, priorPending, cardDue, directDebtDue,
     expense, remaining, ratio: current.income > 0 ? expense / current.income : null,
     bankBalance, negativeBalances, incompleteAccounts, unscheduledDebts, possibleOverlap,
-    cardOutstanding: sum(invoices.map(i => i.outstandingInCents)), ...summarizeDebtPayoffs(debts, today) };
+    cardOutstanding: sum(consolidated.commitments.filter(c => c.kind === 'card').map(c => c.amount)), ...summarizeDebtPayoffs(debts, today) };
 }

@@ -55,13 +55,13 @@ test('metas: backup anterior e novo, limpeza, integridade e ausência de movimen
   assert.throws(()=>validateRecoveryBackup(createRecoveryBackup({...snapshot,goals:[goal([event('e',0)])]})));
   assert.deepEqual(buildFinancialPlan(snapshot,today,1,3),buildFinancialPlan(base,today,1,3));
 });
-test('metas: PDF resumo e completo, contribuições no período, posição independente e seleção explícita',()=>{
+test('metas: modelo histórico mantém contribuições e posição independente, sem exportação na interface atual',()=>{
   const snapshot={...base,goals:[goal([event('e1',1000,'2026-11-05'),event('e2',3000),event('e3',1000,'2026-12-14')])]};
   const before=clone(snapshot),r=buildFinancialStatement(snapshot,{start:'2026-12-01',end:'2026-12-31',asOf:today,financialMonthStartDay:1,projectionCycles:3});
-  const summary=selectStatementTables(r,['goals'],'summary');assert.equal(summary.length,1);assert.equal(summary[0].rows[0][5],4000);
-  const tables=selectStatementTables(r,['goals'],'full');assert.equal(tables.length,2);assert.equal(tables[1].rows.length,1);assert.equal(tables[1].rows[0][3],3000);
+  const summary=r.tables.filter(t=>t.id==='goals');assert.equal(summary.length,1);assert.equal(summary[0].rows[0][5],4000);
+  const tables=r.tables.filter(t=>t.section==='goals');assert.equal(tables.length,2);assert.equal(tables[1].rows.length,1);assert.equal(tables[1].rows[0][3],3000);
   assert.ok(!JSON.stringify(tables).includes('goal-internal'));assert.ok(!selectStatementTables(r,['summary'],'full').some(t=>t.section==='goals'));
-  assert.match(renderStatementPdf(r,['goals'],'full'),/^%PDF-1.4/);assert.deepEqual(snapshot,before);
+  assert.throws(()=>renderStatementPdf(r,['goals'],'full'),/Selecione informações válidas/);assert.deepEqual(snapshot,before);
 });
 test('metas: persistência atômica, falha, revisão obsoleta, restauração e reset',async()=>{
   let persisted,fail=false;const load=Module._load;
