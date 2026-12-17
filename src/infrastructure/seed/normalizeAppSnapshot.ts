@@ -9,7 +9,7 @@ import { validateDebtPaymentAccounts } from '../../domain/services/debtPayments'
 import { validateDebts } from '../../domain/services/debtManagement';
 import { validateIncomeRecords } from '../../domain/services/incomeManagement';
 import type { Account } from '../../domain/entities/Account';
-import { supportsOverdraft } from '../../domain/services/accountManagement';
+import { normalizePrimaryAccount, supportsOverdraft } from '../../domain/services/accountManagement';
 import { validateCreditCardPayments } from '../../domain/services/creditCardPayments';
 import { calculateCardInvoices, validateCreditCardPurchases } from '../../domain/services/creditCardPurchases';
 import { pruneInvoicePaymentPlans, validateInvoicePaymentAccounts } from '../../domain/services/invoicePaymentPlanning';
@@ -318,7 +318,7 @@ export function normalizeAppSnapshot(snapshot: unknown): AppSnapshot {
   const categories = normalizeCategories(snapshot.categories, defaults.categories);
   let cards = snapshot.creditCards !== undefined ? validateCreditCards(snapshot.creditCards) : [];
 
-  const accounts = normalizeAccounts(snapshot.accounts, defaults.accounts);
+  const accounts = normalizePrimaryAccount(normalizeAccounts(snapshot.accounts, defaults.accounts));
   const debts = snapshot.debts !== undefined ? validateDebts(snapshot.debts) : [];
   validateDebtPaymentAccounts(debts, accounts);
   const purchases = snapshot.creditCardPurchases !== undefined ? validateCreditCardPurchases(snapshot.creditCardPurchases, cards, categories) : [];

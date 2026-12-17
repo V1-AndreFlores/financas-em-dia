@@ -1,3 +1,4 @@
+import { resolvePaymentAccount } from './accountManagement';
 import type { PlanningData } from './financialPlanning';
 import { calculateInvoiceBalances, withCardPaymentTransactions, type CashMovement } from './creditCardPayments';
 import { calculateCardInvoices } from './creditCardPurchases';
@@ -16,6 +17,7 @@ export interface OpenCommitment {
   estimatedAmount?: true;
   /** Conta prevista válida; nunca usada para calcular o saldo efetivo. */
   accountId?: string;
+  accountSource?: 'explicit' | 'primary';
 }
 
 /** Um compromisso pode ter conta prevista, sem representar pagamento efetivo. Nunca persistir estas linhas. */
@@ -34,20 +36,17 @@ export function buildOpenCommitments(data: PlanningData, asOf: string): OpenComm
   const names = new Map(cards.map(c => [c.id, c.name]));
   const invoices = calculateInvoiceBalances(calculateCardInvoices(cards, data.creditCardPurchases ?? [], asOf), data.creditCardPayments ?? [], asOf);
   const plans = new Map(cards.map(c => [c.id, new Map(c.plannedPayments?.map(p => [p.dueDate, p]))]));
-  const accounts = new Map(data.accounts.map(a => [a.id, a]));
   const result: OpenCommitment[] = invoices.filter(i => i.outstandingInCents > 0).map(i => {
     const plan = plans.get(i.cardId)?.get(i.dueDate);
-    const accountId = plan?.accountId;
     const projectedDate = plan?.plannedPaymentDate ?? i.dueDate;
-    const account = accountId ? accounts.get(accountId) : undefined;
     const effectiveDate = projectedDate < asOf ? asOf : projectedDate;
-    const assigned = account?.isActive && account.type !== 'benefit' && account.initialBalanceDate <= effectiveDate;
+    const assigned = resolvePaymentAccount(data.accounts, effectiveDate, plan?.accountId);
     return {
       key: `invoice:${JSON.stringify([i.cardId, i.dueDate])}`, kind: 'card',
       description: `Fatura · ${names.get(i.cardId) ?? 'Cartão'}`, date: projectedDate, amount: i.outstandingInCents,
       ...(plan?.plannedPaymentDate ? { originalDueDate: i.dueDate, plannedPaymentDate: plan.plannedPaymentDate } : {}),
       ...(i.estimatedAmount ? { estimatedAmount: true as const } : {}),
-      ...(assigned ? {accountId: account.id} : {}),
+      ...assigned,
     };
   });
   for (const debt of data.debts ?? []) {
@@ -56,6 +55,7 @@ export function buildOpenCommitments(data: PlanningData, asOf: string): OpenComm
       if (item.outstandingInCents > 0) result.push({
         key: `debt:${JSON.stringify([debt.id, item.number])}`, kind: debt.isPayrollDeducted ? 'payroll' : 'debt',
         description: `${debt.creditor} · ${debt.description} · Parcela ${item.number}`, date: item.dueDate, amount: item.outstandingInCents,
+        ...(!debt.isPayrollDeducted ? resolvePaymentAccount(data.accounts, item.dueDate < asOf ? asOf : item.dueDate) : undefined),
       });
     }
   }

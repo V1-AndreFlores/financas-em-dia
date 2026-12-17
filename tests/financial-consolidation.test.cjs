@@ -40,7 +40,7 @@ test('UX10M18: fatura pendente integra todos os totais do exemplo de regressão,
   assert.equal(dashboardExpenseView(d.categories,a.paidCategoryDetails,a.pendingCategoryDetails,'forecast',false,'all','all').chart.total,520332);
   assert.equal(dashboardExpenseView(d.categories,a.paidCategoryDetails,a.pendingCategoryDetails,'realized',false,'all','all').chart.total,0);
   assert.deepEqual(transactionListSummary(inCycle(c.movements)),{income:330992,expense:520332});
-  assert.equal(c.cash.length,2);assert.equal(c.pending.length,1);assert.equal(c.pending[0].accountId,'');assert.equal(c.pending[0].status,'pending');
+  assert.equal(c.cash.length,2);assert.equal(c.pending.length,1);assert.equal(c.pending[0].accountId,'bank');assert.equal(c.pending[0].commitment.accountSource,'primary');assert.equal(c.pending[0].status,'pending');
   assert.equal(duplicateEntryDraft(c.pending[0]),null);assert.deepEqual(dueDestination(c.pending[0].commitment.key),{module:'cards',cardId:'card',dueDate:'2026-12-20'});
   assert.equal(metric(s,'flow-summary','Despesas bancárias previstas / data futura'),520332);assert.equal(metric(s,'flow-summary','Resultado bancário (efetivado + previsto)'),-189340);
   assert.equal(metric(s,'position-summary','Saldo bancário previsto no fim do período'),-135225);

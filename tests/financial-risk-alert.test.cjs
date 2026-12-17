@@ -23,7 +23,7 @@ const {todayIsoDate, addDaysToIso} = require('../src/shared/utils/date');
 const today = '2027-01-01', horizon = '2027-01-31', now = today + 'T12:00:00.000Z';
 const seed = createInitialSnapshot();
 const account = (id,balance=0,limit=0,more={}) => ({...seed.accounts[0],id,name:id,type:'checking',initialBalanceDate:'2026-12-01',initialBalanceInCents:balance,
-  ...(limit ? {overdraftLimitInCents:limit} : {}),isActive:true,...more});
+  ...(limit ? {overdraftLimitInCents:limit} : {}),isActive:true,isDefault:false,...more});
 const movement = (id,type,amountInCents,date,accountId='A',more={}) => ({id,description:id,type,amountInCents,date,accountId,status:'pending',categoryId:'category-other',createdAt:now,updatedAt:now,...more});
 const card = {id:'card',name:'Cartão A',controlMode:'invoice',limitInCents:100000,closingDay:9,dueDay:20,isActive:true,createdAt:now,updatedAt:now};
 const invoice = {id:'invoice',cardId:card.id,description:'Fatura janeiro',categoryId:'category-other',amountInCents:30000,purchaseDate:'2027-01-09',installments:1,

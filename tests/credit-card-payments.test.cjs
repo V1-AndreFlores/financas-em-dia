@@ -16,7 +16,7 @@ const { normalizeAppSnapshot } = require('../src/infrastructure/seed/normalizeAp
 const now = '2026-02-01T12:00:00Z';
 const today = '2026-02-01';
 const base = createInitialSnapshot();
-const accounts = [base.accounts[0], {...base.accounts[0],id:'account-cash',name:'Dinheiro',type:'cash'}].map(a => ({...a, initialBalanceInCents: 100000}));
+const accounts = [base.accounts[0], {...base.accounts[0],id:'account-cash',name:'Dinheiro',type:'cash',isDefault:false}].map(a => ({...a, initialBalanceInCents: 100000}));
 const card = {id:'card',name:'Principal',limitInCents:50000,closingDay:20,dueDay:5,isActive:true,createdAt:now,updatedAt:now};
 const purchase = {id:'purchase',cardId:card.id,categoryId:'category-food',description:'Compra',amountInCents:10001,purchaseDate:'2026-01-19',installments:3,createdAt:now,updatedAt:now};
 const invoices = calculateCardInvoices([card],[purchase]);

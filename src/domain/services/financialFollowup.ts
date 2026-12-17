@@ -72,9 +72,10 @@ export function buildFollowupTables(data: PlanningData, options: StatementOption
   const estimatedCount = projected.filter(t => estimated(t) && !t.transferId && (t.commitment || accounts.get(t.accountId)?.type !== 'benefit')).length;
   push('followup-overview','summary','Acompanhamento: riscos e previsão',scope,
     [text('Indicador'),text('Resultado')],[
-      ['Alerta do horizonte',risk ? risk.kind === 'shortfall' ? 'Risco de falta de dinheiro' : 'Atenção ao saldo: uso previsto de limite' : daily.partial ? 'Previsão parcial; não foi possível confirmar ausência de risco' : 'Nenhum risco identificado nos registros'],
+      ['Alerta do horizonte',risk ? risk.alternative ? (risk.alternative.peakAdditionalCredit ? 'Atenção aos próximos pagamentos' : 'Alternativa de pagamento disponível') : risk.kind === 'shortfall' ? 'Risco de falta de dinheiro' : 'Atenção ao saldo: uso previsto de limite' : daily.partial ? 'Previsão parcial; não foi possível confirmar ausência de risco' : 'Nenhum risco identificado nos registros'],
       ['Data do alerta',risk ? isoDateToBr(risk.date) : 'Não identificada'],
       ['Conta do alerta',risk?.accountName ?? (risk ? 'Consolidado / sem conta definida' : 'Não se aplica')],
+      ...(risk?.alternative ? [['Alternativa de cobertura (simulação)', account(risk.alternative.accountId)] as StatementCell[]] : []),
       ['Previsão',daily.partial ? 'Parcial' : estimatedCount ? 'Inclui valores estimados' : 'Conforme registros disponíveis'],
       ['Estimativas no horizonte',String(estimatedCount)],
       ['Ordem de entradas e saídas no mesmo dia',daily.days.some(d=>d.orderUncertain) ? 'Desconhecida em um ou mais dias' : 'Sem conflito identificado'],
@@ -84,6 +85,15 @@ export function buildFollowupTables(data: PlanningData, options: StatementOption
     [`Menor saldo previsto em ${isoDateToBr(daily.minimumClosing.date)}`,daily.minimumClosing.balance],
     [`Saldo previsto em ${isoDateToBr(horizon)}`,daily.finalBalance],
     ['Valor do alerta',risk?.amount ?? null],
+    ...(risk?.accountPosition ? [
+      ['Saldo próprio previsto da conta do alerta',risk.accountPosition.ownFunds],
+      ['Limite disponível previsto da conta do alerta',risk.accountPosition.availableCredit],
+    ] as StatementCell[][] : []),
+    ...(risk?.alternative ? [
+      ['Saldo próprio previsto da alternativa',risk.alternative.ownFunds],
+      ['Limite disponível previsto da alternativa',risk.alternative.availableCredit],
+      ['Possível uso adicional do limite da alternativa no horizonte',risk.alternative.peakAdditionalCredit],
+    ] as StatementCell[][] : []),
     ['Maior uso previsto de limites por conta',Math.max(...daily.days.map(d=>d.knownUsedCredit))],
     ['Maior falta nas contas (somada, não adicionar à falta consolidada)',Math.max(...daily.days.map(d=>d.knownAccountShortfall))],
     ['Maior falta mesmo somando os limites (limite inferior)',Math.max(...daily.days.map(d=>d.pooledShortfallLowerBound))],
@@ -130,7 +140,7 @@ export function buildFollowupTables(data: PlanningData, options: StatementOption
     push(`followup-${kind}-commitments`,kind==='card'?'cards':'debts',kind==='card'?'Faturas residuais em aberto':'Parcelas residuais de dívidas',scope+' Inclui obrigações futuras fora do horizonte identificadas com a data prevista; consignados não são saídas adicionais de caixa.',
       [date('Vencimento'),date('Data de caixa'),text('Compromisso'),text('Conta / situação'),money('Em aberto')],
       items.map(c=>[c.originalDueDate??c.date,c.kind==='payroll'?null:c.date<asOf?asOf:c.date,c.description,
-        `${c.kind==='payroll'?'Desconto em folha':c.accountId?account(c.accountId):'Sem conta prevista'}${(c.originalDueDate??c.date)<asOf?' · Vencido':''}${c.date>horizon?' · Fora do horizonte':''}${c.estimatedAmount?' · Estimado':''}`,c.amount]),true);
+        `${c.kind==='payroll'?'Desconto em folha':c.accountId?`${account(c.accountId)}${c.accountSource === 'primary' ? ' (principal)' : ''}`:'Sem conta prevista'}${(c.originalDueDate??c.date)<asOf?' · Vencido':''}${c.date>horizon?' · Fora do horizonte':''}${c.estimatedAmount?' · Estimado':''}`,c.amount]),true);
   }
   push('followup-debts','debts','Saldo e tipo das dívidas','Saldo conhecido na referência, não necessariamente valor de liquidação. Dívidas arquivadas com saldo continuam incluídas.',
     [text('Credor / dívida'),text('Tipo / situação'),date('Saldo informado em'),money('Saldo devedor')],
@@ -152,7 +162,7 @@ export function buildFollowupTables(data: PlanningData, options: StatementOption
     if (status==='expired'||status==='outdated') issueRows.push([status==='expired'?'Proposta vencida':'Proposta a revisar',debt(d.id),'Consultar o credor e atualizar a proposta se necessário.']);
     if (d.balanceDate<=asOf&&!d.isPayrollDeducted&&!debtHasSchedule(d)&&debtOutstanding(d,asOf)>0) issueRows.push(['Dívida sem cronograma',debt(d.id),'Valor total não distribuído no fluxo: informe parcelas somente se aplicável.']);
   }
-  if (daily.unassignedOutstanding) issueRows.push(['Compromissos sem conta prevista','Projeção consolidada','Definir conta de pagamento nas faturas, quando conhecida; dívidas sem vínculo continuam no consolidado.']);
+  if (daily.unassignedOutstanding) issueRows.push(['Compromissos sem conta prevista','Projeção consolidada','Definir a conta principal ou revisar a conta específica da fatura; compromissos sem conta continuam no consolidado.']);
   if (estimatedCount) issueRows.push(['Valores estimados',`${estimatedCount} compromisso(s) / recebimento(s)`,'Confirmar valores reais antes de efetivar.']);
   if (daily.recurrenceLimitReached) issueRows.push(['Limite de projeção de recorrências','Horizonte parcial','Revisar recorrências; não interpretar ausência de registros como ausência de obrigações.']);
   push('followup-quality','summary','Pontos para revisar','Indícios e informações insuficientes; nenhuma correção automática.',[text('Ponto de atenção'),text('Registro / escopo'),text('Como revisar')],issueRows,true);

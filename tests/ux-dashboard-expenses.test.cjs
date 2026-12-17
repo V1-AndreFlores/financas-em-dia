@@ -5,7 +5,7 @@ const ts = require('typescript');
 require.extensions['.ts'] = (module, filename) => module._compile(ts.transpileModule(fs.readFileSync(filename, 'utf8'), {
   compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
 }).outputText, filename);
-const { dashboardAll, dashboardChoice, dashboardExpenseView, dashboardRingHit, dashboardRingLayout } = require('../src/presentation/models/dashboardExpenses');
+const { dashboardAll, dashboardChartGap, dashboardChoice, dashboardExpenseView, dashboardRingHit, dashboardRingLayout } = require('../src/presentation/models/dashboardExpenses');
 const { buildFinancialAnalytics } = require('../src/domain/services/financialAnalytics');
 const { buildFinancialDashboard } = require('../src/domain/services/financialDashboard');
 const { createInitialSnapshot } = require('../src/infrastructure/seed/createInitialSnapshot');
@@ -61,6 +61,22 @@ test('UX10M11: seleção angular funciona nas fatias, ignora centro e exterior; 
   assert.equal(dashboardRingLayout(280,1,'R$ 2.250,00').sideBySide,false);
   assert.equal(dashboardRingLayout(340,1.5,'R$ 2.250,00').sideBySide,false);
   assert.equal(dashboardRingLayout(340,1,'R$ 90.000.000.000,00').centerAmount,false);
+});
+
+test('UX10M25: legenda ocupa somente a largura disponível ao lado do gráfico',()=>{
+  for (const width of [304, 320, 326, 330, 360, 400, 600]) {
+    for (const scale of [1, 1.15]) {
+      const layout=dashboardRingLayout(width,scale,'R$ 5.203,32');
+      assert.equal(layout.sideBySide,true);
+      assert.equal(layout.diameter+dashboardChartGap+layout.legendWidth,width);
+      assert.ok(layout.legendWidth>0);
+    }
+  }
+  for (const [width,scale] of [[0,1],[280,1],[303,1],[340,1.5]]) {
+    const layout=dashboardRingLayout(width,scale,'R$ 2.433,79');
+    assert.equal(layout.sideBySide,false);
+    assert.equal(layout.legendWidth,'100%');
+  }
 });
 
 test('UX10M11: gráfico do ciclo personalizado concilia fluxo bancário, sem somar benefícios, transferências ou compras de cartão',()=>{

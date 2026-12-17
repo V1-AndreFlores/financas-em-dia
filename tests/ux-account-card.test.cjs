@@ -53,11 +53,11 @@ test('UX10M7: cadastro sem seletor mantém tipos anteriores, conta comum aceita 
   const ordinary = { ...base, type: accountFormType(null), overdraftLimitInCents: 5000 };
   assert.equal(ordinary.type, 'digital');
   assert.equal(supportsOverdraft(ordinary.type), true);
-  assert.deepEqual(planAccountSave([], [], ordinary), [ordinary]);
+  assert.deepEqual(planAccountSave([], [], ordinary), [{...ordinary,isDefault:true}]);
   const benefit = { ...base, id: 'benefit', name: 'Vale', type: accountFormType(null, true), initialBalanceInCents: 1000 };
   assert.equal(benefit.type, 'benefit');
   assert.equal(supportsOverdraft(benefit.type), false);
-  assert.deepEqual(planAccountSave([ordinary], [], benefit), [ordinary, benefit]);
+  assert.deepEqual(planAccountSave([ordinary], [], benefit), [{...ordinary,isDefault:true}, benefit]);
   const balances = new Map(calculateAccountBalances([ordinary, benefit], [], '2026-12-15').map(item => [item.accountId, item]));
   assert.deepEqual(summarizeAccountPositions([ordinary, benefit], balances), { bankBalanceInCents: -400, benefitsInCents: 1000, unknownCount: 0 });
   for (const type of ['checking', 'digital', 'cash', 'savings', 'benefit']) {
@@ -65,7 +65,7 @@ test('UX10M7: cadastro sem seletor mantém tipos anteriores, conta comum aceita 
     assert.equal(accountFormType(existing), type);
     assert.equal(accountFormType(existing, true), type);
     const edited = { ...existing, name: 'Editada', type: accountFormType(existing) };
-    assert.deepEqual(planAccountSave([existing], [], edited), [edited]);
+    assert.deepEqual(planAccountSave([existing], [], edited), [{...edited,isDefault:type !== 'benefit'}]);
   }
 });
 
@@ -212,7 +212,7 @@ test('UX10M16: atualização e backup preservam contas legadas com vínculos e n
   const { encryptPortableBackup, decryptPortableBackup } = require('../src/infrastructure/backup/portableBackup.web');
   const { createSingleTransaction } = require('../src/shared/utils/transactionSeries');
   const seed = createInitialSnapshot();
-  const accounts = [{...seed.accounts[0], name:'Banco A'}, {...seed.accounts[0],id:'account-cash',name:'Banco B',type:'cash',initialBalanceInCents:-5000}];
+  const accounts = [{...seed.accounts[0], name:'Banco A'}, {...seed.accounts[0],id:'account-cash',name:'Banco B',type:'cash',isDefault:false,initialBalanceInCents:-5000}];
   const transactions = [createSingleTransaction({type:'expense',description:'Teste',amountInCents:100,date:'2026-12-15',accountId:'account-cash',categoryId:'category-home',status:'paid'})];
   const legacy = {...seed,accounts,transactions};
   const persisted = value => JSON.parse(JSON.stringify(value));

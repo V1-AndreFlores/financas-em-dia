@@ -21,7 +21,7 @@ const snapshot = createInitialSnapshot();
 const date = todayIsoDate();
 const accounts = [
   { ...snapshot.accounts[0], id: 'source', type: 'checking', initialBalanceDate: date, initialBalanceInCents: 100000 },
-  { ...snapshot.accounts[0], id: 'destination', type: 'cash', initialBalanceDate: date, initialBalanceInCents: 25000 },
+  { ...snapshot.accounts[0], id: 'destination', type: 'cash', isDefault:false, initialBalanceDate: date, initialBalanceInCents: 25000 },
 ];
 const draft = { sourceId: 'source', destinationId: 'destination', date, amountInCents: 30000, status: 'paid', description: 'Transferência teste' };
 const clone = value => JSON.parse(JSON.stringify(value));

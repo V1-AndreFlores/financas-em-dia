@@ -21,7 +21,12 @@ export function validateRecoveryBackup(value: unknown): LocalRecoveryBackup {
   if (backup.formatVersion !== 1 || typeof backup.createdAt !== 'string' ||
       !Number.isFinite(Date.parse(backup.createdAt)) || backup.snapshot?.version !== 3) throw invalid();
   const snapshot = normalizeAppSnapshot(backup.snapshot);
-  if (canonicalSnapshotValue(snapshot) !== canonicalSnapshotValue(backup.snapshot) || snapshot.settings.appLockMode !== 'none') throw invalid();
+  // Permite somente a migração da preferência booleana de conta principal em backups anteriores.
+  const previous = backup.snapshot;
+  const comparable = Array.isArray(previous.accounts) && previous.accounts.every(a => a && typeof a.isDefault === 'boolean')
+    ? { ...previous, accounts: previous.accounts.map((a,i) => ({ ...a, isDefault: snapshot.accounts[i]?.isDefault ?? a.isDefault })) }
+    : previous;
+  if (canonicalSnapshotValue(snapshot) !== canonicalSnapshotValue(comparable) || snapshot.settings.appLockMode !== 'none') throw invalid();
   assertSnapshotIntegrity(snapshot);
   return { formatVersion: 1, createdAt: backup.createdAt, snapshot };
 }

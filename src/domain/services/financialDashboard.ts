@@ -15,6 +15,9 @@ interface DueItem {
   amount: number;
   plannedPaymentDate?: string;
   estimatedAmount?: true;
+  accountId?: string;
+  accountName?: string;
+  accountSource?: 'explicit' | 'primary';
 }
 const sum = (values: number[]) => values.reduce((total, value) => {
   const next = total + value;
@@ -48,10 +51,12 @@ export function buildFinancialDashboard(data: PlanningData, period: DashboardPer
   const projectedBenefits = sum(endBalances.filter(b => accounts.get(b.accountId)!.type === 'benefit').map(b => b.projectedBalanceInCents));
   const due: DueItem[] = operational.filter(t => t.status === 'pending' && t.type === 'expense').map(t => ({
     key: `movement:${t.id}`, kind: accounts.get(t.accountId)!.type === 'benefit' ? 'benefit' : 'bank', description: t.description, date: t.originalDueDate ?? t.date, amount: t.amountInCents,
+    accountId: t.accountId, accountName: accounts.get(t.accountId)!.name, accountSource: 'explicit',
     ...(t.plannedPaymentDate ? { plannedPaymentDate: t.plannedPaymentDate } : {}), ...(t.estimatedAmount ? { estimatedAmount: t.estimatedAmount } : {}),
   }));
   const invoices = calculateInvoiceBalances(calculateCardInvoices(cards, purchases.filter(p => p.purchaseDate <= today), today), payments, today);
-  due.push(...open.map(item => item.originalDueDate ? { ...item, date: item.originalDueDate } : item));
+  due.push(...open.map(item => ({ ...item, date: item.originalDueDate ?? item.date,
+    ...(item.accountId ? { accountName: accounts.get(item.accountId)?.name } : {}) })));
   const usedByCard = new Map<string, number>();
   for (const invoice of invoices) {
     usedByCard.set(invoice.cardId, sum([usedByCard.get(invoice.cardId) ?? 0, invoice.outstandingInCents]));

@@ -1,13 +1,15 @@
 import { debtAccountReferences } from '../../domain/services/debtSettlements';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { StyleSheet, View, useWindowDimensions } from 'react-native';
+import { Pressable, StyleSheet, View, useWindowDimensions } from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
+import { useAppTheme } from '../theme/AppThemeProvider';
 import { commitAccount, deleteAccount, commitBalanceAdjustment, store } from '../../application/store';
 import { useAppSelector } from '../../application/store/hooks';
 import { buildConsolidatedMovements } from '../../domain/services/financialConsolidation';
 import { calculateAccountBalances } from '../../domain/services/financialBalance';
 import { summarizeAccountPositions, partitionAccountsForManagement } from '../models/accountCardPresentation';
 import type { Account } from '../../domain/entities/Account';
-import { accountHasTransactionLinks, supportsOverdraft } from '../../domain/services/accountManagement';
+import { accountHasTransactionLinks, primaryPaymentAccount, supportsOverdraft } from '../../domain/services/accountManagement';
 import { formatCurrency } from '../../shared/utils/currency';
 import { isoDateToBr, todayIsoDate } from '../../shared/utils/date';
 import { AccountLimitDetails } from './AccountLimitDetails';
@@ -26,6 +28,7 @@ const MODAL_TRANSITION_DELAY = 190;
 interface FeedbackDialogState { title: string; message: string; actionTitle?: string }
 
 export function AccountsSection() {
+  const { theme } = useAppTheme();
   const accounts = useAppSelector((state) => state.accounts?.items ?? []);
   const categories = useAppSelector((state) => state.categories?.items ?? []);
   const transactions = useAppSelector((state) => state.transactions?.items ?? []);
@@ -106,6 +109,21 @@ export function AccountsSection() {
     }
   };
 
+  const selectPrimary = async (account: Account) => {
+    if (accountBusyRef.current || account.id === primaryPaymentAccount(accounts)?.id) return;
+    accountBusyRef.current = true;
+    setAccountBusy(true);
+    try {
+      if (!accounts.includes(account) || !account.isActive || account.type === 'benefit') throw new Error('Selecione uma conta ativa.');
+      await commitAccount({ ...account, isDefault: true, updatedAt: new Date().toISOString() }, accounts, transactions);
+    } catch (error) {
+      showFeedback('Não foi possível definir a conta principal', error instanceof Error ? error.message : 'Tente novamente.');
+    } finally {
+      accountBusyRef.current = false;
+      setAccountBusy(false);
+    }
+  };
+
   const confirmToggleAccount = async () => {
     const account = accountPendingToggle;
     if (!account || accountBusyRef.current) return;
@@ -143,13 +161,26 @@ export function AccountsSection() {
   };
 
   const management = partitionAccountsForManagement(accounts, showInactive);
+  const primaryId = primaryPaymentAccount(accounts)?.id;
   const renderAccount = (account: Account) => (
     <AppCard key={account.id} style={styles.accountCard}>
-      <FinancialItemHeader name={account.name} active={account.isActive} kind="account" isDefault={account.isDefault} subtitle={account.type === 'benefit' ? 'Carteira de benefícios' : undefined} />
+      <FinancialItemHeader name={account.name} active={account.isActive} kind="account" subtitle={account.type === 'benefit' ? 'Carteira de benefícios' : undefined} />
       <View style={styles.balanceBlock}>
         <AppText variant="caption" color="muted">Saldo atual</AppText>
         <MoneyValue variant="title" color={(balances.get(account.id)?.balanceInCents ?? 0) < 0 ? 'expense' : 'primary'} value={balances.get(account.id)?.hasOpeningBalance ? formatCurrency(balances.get(account.id)?.balanceInCents ?? 0) : 'Saldo ainda não disponível'} />
       </View>
+      {account.isActive && account.type !== 'benefit' && <>
+        <View style={styles.limitRow}>
+          <AppText variant="caption" color="muted" style={styles.flexLabel}>Limite disponível</AppText>
+          <AppText variant="caption" style={styles.limitValue}>{balances.get(account.id)?.hasOpeningBalance ? formatCurrency(balances.get(account.id)!.overdraftAvailableInCents) : 'Não disponível'}</AppText>
+        </View>
+        <Pressable accessibilityRole="radio" accessibilityState={{checked:primaryId === account.id,disabled:accountBusy}} accessibilityLabel={`${account.name}: conta principal de pagamento`}
+          disabled={accountBusy} onPress={() => void selectPrimary(account)}
+          style={[styles.primaryRow, {borderColor:theme.colors.border}]}>
+          <Ionicons name={primaryId === account.id ? 'radio-button-on' : 'radio-button-off'} color={primaryId === account.id ? theme.colors.primary : theme.colors.muted} size={22}/>
+          <AppText color={primaryId === account.id ? 'primary' : 'muted'} style={styles.flexLabel}>{primaryId === account.id ? 'Conta principal de pagamento' : 'Definir como principal'}</AppText>
+        </Pressable>
+      </>}
       <View style={styles.quickActions}>
         <AppButton title="Editar" variant="outline" style={[styles.quickAction, { flexBasis: 120 * Math.max(1, fontScale) }]} disabled={accountBusy} onPress={() => { setEditingAccount(account); setAccountEditorVisible(true); }} />
         {account.isActive && balances.get(account.id)?.hasOpeningBalance && <AppButton title="Ajustar saldo" variant="secondary" style={[styles.quickAction, { flexBasis: 120 * Math.max(1, fontScale) }]} disabled={accountBusy} onPress={() => setAdjustmentSession({account, balance:balances.get(account.id)!.balanceInCents, expected:store.getState(), date:balanceDate})} />}
@@ -189,6 +220,7 @@ export function AccountsSection() {
           {accountSummary.unknownCount > 0 && <AppText variant="caption" color="muted">{accountSummary.unknownCount} conta(s) ativa(s) sem saldo disponível nesta data.</AppText>}
         </AppCard>
         <SectionTitle title="Minhas contas" />
+        {!primaryId && accounts.some(a=>a.isActive && a.type !== 'benefit') && <AppText variant="caption" color="muted">Defina uma conta principal para prever pagamentos sem conta informada.</AppText>}
         <View style={styles.sectionCard}>
           <AppButton
             title="Adicionar conta"
@@ -285,6 +317,10 @@ export function AccountsSection() {
 const styles = StyleSheet.create({
   accountCard: { gap: 10 },
   balanceBlock: { gap: 3 },
+  limitRow: { flexDirection:'row', flexWrap:'wrap', alignItems:'center', justifyContent:'space-between', gap:6 },
+  limitValue: { fontWeight:'600', maxWidth:'100%', textAlign:'right' },
+  flexLabel: { flex:1, minWidth:0 },
+  primaryRow: { flexDirection:'row', alignItems:'center', borderTopWidth:StyleSheet.hairlineWidth, minHeight:44, gap:8, paddingVertical:7 },
   quickActions: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   quickAction: { flexGrow: 1, flexShrink: 1, minWidth: 0 },
   details: { gap: 4 },

@@ -30,6 +30,8 @@ function assertPreserved(before: unknown, after: unknown, path: string[] = []): 
   if (parent === 'recurring' && field === 'excludedOccurrences' && Array.isArray(before) &&
       before.every(n=>Number.isSafeInteger(n) && n>0) &&
       canonicalSnapshotValue([...new Set(before)].sort((a,b)=>a-b)) === canonicalSnapshotValue(after ?? [])) return;
+  // UX10M26: somente a preferência booleana pode mudar para garantir seleção exclusiva.
+  if (path.length === 3 && path[0] === 'accounts' && field === 'isDefault' && typeof before === 'boolean' && typeof after === 'boolean') return;
   if (path.length === 3 && path[0] === 'accounts' && field === 'overdraftLimitInCents' && before === 0 && after === undefined) return;
   if (path.length === 3 && path[0] === 'creditCards' && field === 'plannedPayments' && Array.isArray(before) && before.length === 0 && after === undefined) return;
   if (Array.isArray(before)) {

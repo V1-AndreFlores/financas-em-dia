@@ -16,8 +16,8 @@ const { createSingleTransaction, createOpenEndedRecurringTransactions } = requir
 const snapshot = createInitialSnapshot();
 const clone = value => JSON.parse(JSON.stringify(value));
 const bank = { ...snapshot.accounts[0], initialBalanceDate: '2026-06-01', initialBalanceInCents: 10000, overdraftLimitInCents: 50000 };
-const benefit = { ...bank, id: 'benefit', type: 'benefit', overdraftLimitInCents: undefined, initialBalanceInCents: 20000 };
-const cash = { ...snapshot.accounts[0], id: 'account-cash', name: 'Dinheiro', type: 'cash', initialBalanceDate: '2026-06-01', initialBalanceInCents: 1000 };
+const benefit = { ...bank, id: 'benefit', type: 'benefit', isDefault:false, overdraftLimitInCents: undefined, initialBalanceInCents: 20000 };
+const cash = { ...snapshot.accounts[0], id: 'account-cash', name: 'Dinheiro', type: 'cash', isDefault:false, initialBalanceDate: '2026-06-01', initialBalanceInCents: 1000 };
 const entry = (changes = {}) => createSingleTransaction({ type: 'expense', description: 'Teste', amountInCents: 1000,
   date: '2026-06-02', categoryId: 'category-home', accountId: bank.id, status: 'paid', ...changes });
 
@@ -59,8 +59,9 @@ test('contas: inativação mantém histórico e saldo contábil, retira disponib
   assert.equal(after.consolidatedBalanceInCents, before.consolidatedBalanceInCents);
   assert.equal(after.availableOwnFundsInCents, 1000);
   assert.equal(after.overdraftAvailableInCents, 0);
-  assert.equal(archived[1], cash);
-  assert.deepEqual(planAccountSave(archived, entries, bank), [bank, cash]);
+  assert.deepEqual(archived[1], {...cash,isDefault:true});
+  assert.equal(archived[0].isDefault,false);
+  assert.deepEqual(planAccountSave(archived, entries, {...archived[0],isActive:true}), [{...bank,isDefault:false}, {...cash,isDefault:true}]);
 });
 
 test('contas: bloqueia inativação com pendências ou recorrência aberta, inclusive modelo de outra conta', () => {

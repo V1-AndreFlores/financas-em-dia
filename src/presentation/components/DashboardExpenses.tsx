@@ -4,7 +4,7 @@ import { Ionicons } from '@expo/vector-icons';
 import type { PlanningData } from '../../domain/services/financialPlanning';
 import { buildFinancialAnalytics } from '../../domain/services/financialAnalytics';
 import { formatCurrency } from '../../shared/utils/currency';
-import { dashboardAll, dashboardChoice, dashboardExpenseView, dashboardRingHit, dashboardRingLayout } from '../models/dashboardExpenses';
+import { dashboardAll, dashboardChartGap, dashboardChoice, dashboardExpenseView, dashboardRingHit, dashboardRingLayout } from '../models/dashboardExpenses';
 import { ringSamples, type CategoryAmount, type ReportMode } from '../models/reportPresentation';
 import { useAppTheme } from '../theme/AppThemeProvider';
 import { AppCard } from './AppCard';
@@ -35,7 +35,7 @@ export function DashboardExpenses({ data, cycleStart, today, hidden }: { data: P
   const chart = view?.chart;
   const selected = view?.selected;
   const amount = formatCurrency(selected?.amount ?? chart?.total ?? 0);
-  const {sideBySide, diameter, innerDiameter, centerAmount} = dashboardRingLayout(width, fontScale, amount);
+  const {sideBySide, diameter, innerDiameter, centerAmount, legendWidth} = dashboardRingLayout(width, fontScale, amount);
   const colors = chart?.rows.map((r, i) => r.id === aggregate ? theme.colors.muted : data.categories.find(c=>c.id===r.id)?.color ?? palette[i % palette.length]!) ?? [];
   const colorFor = (id: string) => colors[chart?.rows.findIndex(r=>r.id===id) ?? -1] ?? theme.colors.muted;
   const samples = chart ? ringSamples(chart.rows.map(r => r.amount), 120) : [];
@@ -99,15 +99,15 @@ export function DashboardExpenses({ data, cycleStart, today, hidden }: { data: P
               {selected && <AppText variant="caption" color="muted" style={styles.centerLabel}>Total do grupo: {formatCurrency(chart.total)}</AppText>}
             </View>
           </View>
-          <View style={[styles.legend, sideBySide && {flex:1}]}>
+          <View style={[styles.legend, {width:legendWidth}]}>
             {rows.map((r,i)=> <Pressable key={r.id} accessibilityRole="button" accessibilityState={{selected:selected?.id===r.id}} accessibilityLabel={`${r.name}: ${formatCurrency(r.amount)}, ${percent(r.ratio)}`} accessibilityHint={r.id===aggregate?'Exibe as categorias restantes':view.root?'Destaca esta subcategoria':'Abre as subcategorias'} onPress={()=>selectRow(r)}
               style={({pressed})=>[styles.legendRow,{borderTopWidth:i?StyleSheet.hairlineWidth:0,borderTopColor:theme.colors.border,backgroundColor:selected?.id===r.id?theme.colors.accentSurface:'transparent',opacity:pressed ? 0.7 : 1}]}>
               <View style={[styles.dot,{backgroundColor:colorFor(r.id)}]}/>
               <View style={styles.legendText}>
                 <AppText variant="caption" style={styles.name}>{r.name}</AppText>
-                <View style={styles.legendValues}><AppText variant="caption" style={styles.legendAmount}>{formatCurrency(r.amount)}</AppText><AppText variant="caption" color="muted">{percent(r.ratio)}</AppText></View>
+                <View style={styles.legendValues}><AppText variant="caption" style={styles.legendAmount}>{formatCurrency(r.amount)}</AppText><AppText variant="caption" color="muted" style={styles.legendPercent}>{percent(r.ratio)}</AppText></View>
               </View>
-              {!view.root && r.id!==aggregate && <Ionicons name="chevron-forward" color={theme.colors.primary} size={14}/>}
+              {!view.root && r.id!==aggregate && <Ionicons name="chevron-forward" color={theme.colors.primary} size={14} allowFontScaling={false} style={styles.legendChevron}/>}
             </Pressable>)}
           </View>
         </View>
@@ -123,5 +123,5 @@ export function DashboardExpenses({ data, cycleStart, today, hidden }: { data: P
 }
 
 const styles = StyleSheet.create({
-  card:{padding:12,gap:8,marginBottom:10},heading:{flexDirection:'row',alignItems:'center',gap:7,flexWrap:'wrap'},title:{flex:1,minWidth:125,fontSize:18,lineHeight:24},action:{minHeight:44,flexDirection:'row',alignItems:'center',gap:4,flexWrap:'wrap'},filters:{flexDirection:'row',gap:6,flexWrap:'wrap'},empty:{paddingVertical:12},chartLayout:{gap:10,alignItems:'center'},chartHorizontal:{flexDirection:'row',alignItems:'flex-start'},ringColumn:{alignItems:'center',gap:4,minWidth:0},circle:{overflow:'hidden',position:'relative',alignItems:'center',justifyContent:'center'},centerAmount:{fontSize:13,lineHeight:18,fontWeight:'700',fontVariant:['tabular-nums'],textAlign:'center'},centerLabel:{fontSize:11,lineHeight:15,textAlign:'center'},legend:{alignSelf:'stretch',minWidth:0,gap:0},legendRow:{flexDirection:'row',alignItems:'center',gap:6,minHeight:44,paddingVertical:5},dot:{height:10,width:10,borderRadius:3},legendText:{flex:1,minWidth:0},name:{fontWeight:'600',flexShrink:1},legendValues:{flexDirection:'row',flexWrap:'wrap',justifyContent:'space-between',alignItems:'baseline',columnGap:5},legendAmount:{fontWeight:'700',fontVariant:['tabular-nums'],flexShrink:1},insight:{borderRadius:10,padding:8,flexDirection:'row',alignItems:'center',gap:6},note:{fontSize:11,lineHeight:15},
+  card:{padding:12,gap:8,marginBottom:10},heading:{flexDirection:'row',alignItems:'center',gap:7,flexWrap:'wrap'},title:{flex:1,minWidth:125,fontSize:18,lineHeight:24},action:{minHeight:44,flexDirection:'row',alignItems:'center',gap:4,flexWrap:'wrap'},filters:{flexDirection:'row',gap:6,flexWrap:'wrap'},empty:{paddingVertical:12},chartLayout:{width:'100%',minWidth:0,gap:dashboardChartGap,alignItems:'center'},chartHorizontal:{flexDirection:'row',alignItems:'flex-start'},ringColumn:{alignItems:'center',gap:4,minWidth:0,flexShrink:0},circle:{overflow:'hidden',position:'relative',alignItems:'center',justifyContent:'center'},centerAmount:{fontSize:13,lineHeight:18,fontWeight:'700',fontVariant:['tabular-nums'],textAlign:'center'},centerLabel:{fontSize:11,lineHeight:15,textAlign:'center'},legend:{alignSelf:'stretch',minWidth:0,maxWidth:'100%',flexShrink:0,gap:0},legendRow:{width:'100%',minWidth:0,flexDirection:'row',alignItems:'center',gap:6,minHeight:44,paddingVertical:5},dot:{height:10,width:10,borderRadius:3,flexShrink:0},legendText:{flex:1,minWidth:0},name:{fontWeight:'600',flexShrink:1},legendValues:{width:'100%',minWidth:0,flexDirection:'row',flexWrap:'wrap',alignItems:'baseline',columnGap:5},legendAmount:{fontWeight:'700',fontVariant:['tabular-nums'],flexShrink:1,maxWidth:'100%'},legendPercent:{marginLeft:'auto',flexShrink:0,textAlign:'right'},legendChevron:{width:14,flexShrink:0,textAlign:'center'},insight:{borderRadius:10,padding:8,flexDirection:'row',alignItems:'center',gap:6},note:{fontSize:11,lineHeight:15},
 });

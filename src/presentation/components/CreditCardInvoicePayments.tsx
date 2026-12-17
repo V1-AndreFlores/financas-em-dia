@@ -15,6 +15,7 @@ import { AppText } from './AppText';
 import { DateInput } from './DateInput';
 import { ChoiceField } from './ChoiceField';
 import { DetailDisclosure } from './ModuleMenu';
+import { resolvePaymentAccount } from '../../domain/services/accountManagement';
 import { resolveChoiceId } from '../models/transactionList';
 import { MoneyInput } from './MoneyInput';
 
@@ -39,9 +40,13 @@ export function CreditCardInvoicePayments({ invoice, quickEntry = false }: { inv
   function open(op: CardPaymentOperation | null) {
     if (busyRef.current) return;
     expected.current = store.getState();
-    baseline.current=[invoice.outstandingInCents,isoDateToBr(todayIsoDate()),resolveChoiceId('', available)];
+    const today = todayIsoDate();
+    const explicitId = expected.current.creditCards.items.find(c=>c.id===invoice.cardId)?.plannedPayments?.find(p=>p.dueDate===invoice.dueDate)?.accountId;
+    const eligible = available.filter(a=>a.initialBalanceDate <= today);
+    const suggested = resolvePaymentAccount(accounts,today,explicitId)?.accountId ?? resolveChoiceId('',eligible);
+    baseline.current=[invoice.outstandingInCents,isoDateToBr(today),suggested];
     setError(''); setOperation(op); setAmount(invoice.outstandingInCents);
-    setDate(isoDateToBr(todayIsoDate())); setAccountId(resolveChoiceId('', available)); setVisible(true);
+    setDate(isoDateToBr(today)); setAccountId(suggested); setVisible(true);
   }
   function review() {
     if (invoice.estimatedAmount) {setError('Confirme o valor total da fatura antes de registrar o pagamento.'); return;}
@@ -90,7 +95,7 @@ export function CreditCardInvoicePayments({ invoice, quickEntry = false }: { inv
           <AppText>{operation.type === 'reverse' ? `O registro de ${formatCurrency(pendingReversal?.amountInCents ?? 0)} será removido. O saldo da conta e o limite serão recalculados. Não realiza estorno bancário.` :
             `${formatCurrency(operation.payment.amountInCents)} · ${isoDateToBr(operation.payment.paymentDate)} · ${accounts.find(a => a.id === operation.payment.accountId)?.name}. O valor será descontado da conta e da fatura. Não realiza pagamento bancário.`}</AppText>
         </> : <>
-          <AppText color="muted">Registre somente pagamentos já realizados. Não duplique um pagamento lançado anteriormente como despesa.</AppText>
+          <AppText color="muted">Registre somente pagamentos já realizados e confirme a conta realmente utilizada. Não duplique um pagamento lançado anteriormente como despesa.</AppText>
           <AppCard emphasis style={{ gap: 4 }}>
             <AppText variant="caption" color="muted">Saldo devedor</AppText>
             <AppText variant="hero" color="expense">{formatCurrency(invoice.outstandingInCents)}</AppText>

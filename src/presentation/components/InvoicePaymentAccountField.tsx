@@ -7,6 +7,8 @@ import { AppButton } from './AppButton';
 import { brDateToIso, isoDateToBr, todayIsoDate } from '../../shared/utils/date';
 import { ChoiceField } from './ChoiceField';
 import { AppText } from './AppText';
+import { resolvePaymentAccount } from '../../domain/services/accountManagement';
+import { DetailDisclosure } from './ModuleMenu';
 
 export function InvoicePaymentAccountField({cardId, dueDate, outstanding}: {cardId:string; dueDate:string; outstanding:number}) {
   const accounts = useAppSelector(s => s.accounts.items);
@@ -26,7 +28,11 @@ export function InvoicePaymentAccountField({cardId, dueDate, outstanding}: {card
   const available = accounts.filter(a => a.isActive && a.type !== 'benefit' && a.initialBalanceDate <= (projectedDate < today ? today : projectedDate));
   const selected = accounts.find(a => a.id === value);
   const unavailable = !!value && !available.some(a => a.id === value);
-  const options = [{id:'',name:'Não definida'}, ...available.map(a => ({id:a.id,name:a.name}))];
+  const fallback = resolvePaymentAccount(accounts, projectedDate < today ? today : projectedDate);
+  const planned = resolvePaymentAccount(accounts, projectedDate < today ? today : projectedDate, plan?.accountId);
+  const plannedName = accounts.find(a => a.id === planned?.accountId)?.name;
+  const fallbackName = accounts.find(a => a.id === fallback?.accountId)?.name;
+  const options = [{id:'',name:fallbackName ? `Conta principal · ${fallbackName}` : 'Sem conta definida'}, ...available.map(a => ({id:a.id,name:a.name}))];
   if (unavailable) options.push({id:value,name:`${selected?.name ?? 'Conta indisponível'} (revisar)`});
   if (outstanding <= 0 && !value) return null;
   async function change(id:string) {
@@ -52,11 +58,14 @@ export function InvoicePaymentAccountField({cardId, dueDate, outstanding}: {card
     finally { guard.current = false; setBusy(false); }
   }
   return <View style={{gap:4}}>
-    {busy ? <AppText color="muted" accessibilityLiveRegion="polite">Salvando previsão…</AppText> :
-      <ChoiceField label="Conta prevista para pagamento (opcional)" value={value} icon="wallet-outline"
-        options={outstanding > 0 ? options : [{id:'',name:'Não definida'},{id:value,name:selected?.name ?? 'Conta indisponível'}]} onChange={id => void change(id)} />}
-    <AppText variant="caption" color="muted">Utilizada somente para calcular a previsão do saldo bancário.</AppText>
-    {unavailable && <AppText variant="caption" color="muted">Esta conta não está disponível para a previsão. Escolha outra ou deixe sem definição.</AppText>}
+    {outstanding > 0 && <AppText variant="caption" color="muted">Pagamento previsto: {plannedName ? `${plannedName}${planned?.accountSource === 'primary' ? ' (principal)' : ''}` : 'Conta a definir'}</AppText>}
+    {unavailable && <AppText variant="caption" color="expense">A conta informada não está disponível. Revise a previsão.</AppText>}
+    <DetailDisclosure title="Alterar conta prevista">
+      {busy ? <AppText color="muted" accessibilityLiveRegion="polite">Salvando previsão…</AppText> :
+        <ChoiceField label="Conta de pagamento na previsão" value={value} icon="wallet-outline"
+          options={outstanding > 0 ? options : [{id:'',name:'Usar conta principal'},{id:value,name:selected?.name ?? 'Conta indisponível'}]} onChange={id => void change(id)} />}
+      <AppText variant="caption" color="muted">A conta principal é usada quando não houver uma conta específica. A escolha não registra pagamento.</AppText>
+    </DetailDisclosure>
     {outstanding > 0 && (editingDate ? <>
       <DateInput label="Nova data prevista" value={date} onChangeText={setDate} leadingIcon="calendar-outline" />
       <AppText variant="caption" color="muted">Vencimento original: {isoDateToBr(dueDate)}. A alteração não registra pagamento.</AppText>

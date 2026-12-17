@@ -84,6 +84,9 @@ export function HomeScreen({ navigation }: BottomTabScreenProps<RootTabParamList
           <View style={styles.dueDescription}>
             <AppText style={styles.dueName}>{item.description}</AppText>
             <AppText variant="caption" color={item.date < today ? 'expense' : 'muted'}>{item.date < today ? 'Venceu' : 'Vence em'} {isoDateToBr(item.date)}{item.kind === 'bank' ? '' : ` · ${dueLabels[item.kind]}`}{item.plannedPaymentDate ? ` · Previsto: ${isoDateToBr(item.plannedPaymentDate)}` : ''}{item.estimatedAmount ? ' · Valor estimado' : ''}</AppText>
+            {!hidden && item.kind !== 'payroll' && (item.accountName
+              ? <AppText variant="caption" color="muted">Pagamento previsto: {item.accountName}{item.accountSource === 'primary' ? ' (principal)' : ''}</AppText>
+              : (item.kind === 'card' || item.kind === 'debt') && <AppText variant="caption" color="muted">Conta a definir</AppText>)}
           </View>
           <AppText style={styles.amount}>{hidden ? '••••' : formatCurrency(item.amount)}</AppText>
           {canOpenDue(item.key) && !hidden && <Ionicons accessible={false} name="chevron-forward" size={16} color={theme.colors.primary}/>}

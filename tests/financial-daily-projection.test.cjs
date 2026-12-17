@@ -70,7 +70,7 @@ test('UX10M20 CT-02: insuficiência por conta mesmo com consolidado positivo; tr
 
 test('UX10M20 CT-03/04: fatura parcial, consignado sem novo débito e ausência de conta prevista', () => {
   const ref = '2027-01-12';
-  const d = data({ accounts:[account('A', 100000)], creditCards:[card], creditCardPurchases:[invoice],
+  const d = data({ accounts:[account('A', 100000, 0, {isDefault:false})], creditCards:[card], creditCardPurchases:[invoice],
     creditCardPayments:[{id:'p',cardId:'card',dueDate:invoice.consolidatedInvoice.dueDate,accountId:'A',amountInCents:10000,paymentDate:'2027-01-10',createdAt:now}],
     debts:[{id:'payroll',creditor:'Credor',description:'Em folha',kind:'payroll',reportedBalanceInCents:30000,balanceDate:'2027-01-01',nextDueDate:'2027-01-18',remainingInstallments:1,installmentAmountInCents:30000,isPayrollDeducted:true,isNegativated:false,priority:'normal',createdAt:now,updatedAt:now}],
     transactions:[movement('salário líquido','income',500000,'2027-01-25')],

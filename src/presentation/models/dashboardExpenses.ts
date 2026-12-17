@@ -2,6 +2,7 @@ import type { Category } from '../../domain/entities/Category';
 import { categoryChart, combinedCategories, type CategoryAmount, type ReportMode } from './reportPresentation';
 
 export const dashboardAll = 'all';
+export const dashboardChartGap = 10;
 export const dashboardChoice = (id: string) => `category:${id}`;
 
 /** Cash-flow categories use the same classified movements as the financial indicators. */
@@ -40,7 +41,8 @@ export function dashboardRingLayout(width: number, fontScale: number, formattedA
   const scale = Math.max(1, Number.isFinite(fontScale) ? fontScale : 1);
   const sideBySide = Number.isFinite(width) && width >= 304 && scale <= 1.15;
   const diameter = sideBySide ? 144 : Math.min(180, Number.isFinite(width) && width > 0 ? Math.max(1, width) : 132);
+  const legendWidth = sideBySide ? width - diameter - dashboardChartGap : '100%' as const;
   const innerDiameter = diameter * .68;
   const centerAmount = formattedAmount.length * 7.5 * scale <= innerDiameter - 8 && scale <= 1.3;
-  return { sideBySide, diameter, innerDiameter, centerAmount };
+  return { sideBySide, diameter, innerDiameter, centerAmount, legendWidth };
 }
