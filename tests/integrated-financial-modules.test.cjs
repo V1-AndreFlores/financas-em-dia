@@ -62,4 +62,6 @@ test('integração: backup criptografado com todos os módulos, restauração, l
   assert.deepEqual(cleaned.accounts,snapshot.accounts);assert.deepEqual(cleaned.creditCards,snapshot.creditCards);assert.deepEqual(cleaned.transactions,[]);
   assert.deepEqual(clone(restoreRecoverySnapshot(recovered,cleaned)),clone(snapshot));
   const old=createInitialSnapshot();assert.deepEqual(normalizeAppSnapshot(old),old);
+  const activated=require('../src/infrastructure/seed/preparePersistedSnapshot').preparePersistedSnapshot(clone(snapshot));
+  for(const key of ['accounts','transactions','creditCards','creditCardPurchases','creditCardPayments','debts','incomeRecords','budgets','goals']) assert.deepEqual(clone(activated[key]),clone(snapshot[key]));
 });

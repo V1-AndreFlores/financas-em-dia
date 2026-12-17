@@ -3,6 +3,7 @@ import type { Category } from '../entities/Category';
 import type { FinancialTransaction, RecurrenceTemplate } from '../entities/Transaction';
 import { parseIsoDate } from '../../shared/utils/date';
 import { addRecurrenceDate } from '../../shared/utils/transactionSeries';
+import { timingFields, validateTransactionTiming } from './transactionTiming';
 import type { TransactionDeletionScope } from './transactionDeletion';
 
 const fields = ['type', 'description', 'amountInCents', 'categoryId', 'accountId', 'notes'] as const;
@@ -55,18 +56,23 @@ export function planTransactionEdit(items: FinancialTransaction[], draft: Financ
   const changed = Object.fromEntries(fields.filter((key) => draft[key] !== selected[key])
     .map((key) => [key, draft[key]])) as Partial<Fields>;
   const dateChanged = selected.date !== draft.date;
+  const timingChanged = timingFields.some(key => selected[key] !== draft[key]);
+  if (collective && timingChanged) throw new Error('Altere a previsão ou a confirmação somente neste lançamento.');
   if (dateChanged && !parseIsoDate(draft.date)) throw new Error('Data inválida.');
-  if (!Object.keys(changed).length && !dateChanged && selected.status === draft.status) {
+  if (!Object.keys(changed).length && !dateChanged && !timingChanged && selected.status === draft.status) {
     return { items, editedCount: 0, preservedPaidCount: 0, updatesFuture: false };
   }
   const group = items.filter((item) => sameSeries(selected, item));
+  if (collective && dateChanged && group.some(item => item.status === 'pending' && item.originalDueDate)) {
+    throw new Error('A série possui datas planejadas ou efetivas. Altere os vencimentos individualmente.');
+  }
   const latest = group.reduce((last, item) => occurrence(item) > occurrence(last) ? item : last, selected);
   const open = latest.recurring?.isOpenEnded === true && latest.recurring.total === null;
   const frequency = selected.recurring?.frequency ?? 'monthly';
   const now = new Date().toISOString();
   let template: RecurrenceTemplate | undefined;
   if (open) {
-    const previous = latest.recurring?.template ?? { ...dataFields(latest), date: latest.date, anchorOccurrence: occurrence(latest) };
+    const previous = latest.recurring?.template ?? { ...dataFields(latest), date: latest.originalDueDate ?? latest.date, ...(latest.estimatedAmount ? { estimatedAmount: latest.estimatedAmount } : {}), anchorOccurrence: occurrence(latest) };
     template = collective ? { ...previous, ...changed,
       ...(dateChanged ? { date: draft.date, anchorOccurrence: occurrence(selected) } : {}) } : previous;
     // A situação de uma ocorrência nunca se propaga à geração futura.
@@ -82,9 +88,11 @@ export function planTransactionEdit(items: FinancialTransaction[], draft: Financ
     else if (inScope) {
       const candidate = { ...item, ...changed,
         date: dateChanged ? collective ? addRecurrenceDate(draft.date, occurrence(item) - occurrence(selected), frequency) : draft.date : item.date,
-        status: collective ? item.status : draft.status };
+        status: collective ? item.status : draft.status,
+        ...(!collective && timingChanged ? Object.fromEntries(timingFields.map(key => [key, draft[key]])) : {}) };
+      validateTransactionTiming({ ...candidate });
       validateTransactionEdit(candidate, accounts, categories, item);
-      if (candidate.date !== item.date || candidate.status !== item.status || fields.some((key) => candidate[key] !== item[key])) {
+      if (candidate.date !== item.date || candidate.status !== item.status || timingFields.some(key => candidate[key] !== item[key]) || fields.some((key) => candidate[key] !== item[key])) {
         editedCount++;
         result = { ...candidate, updatedAt: now };
       }

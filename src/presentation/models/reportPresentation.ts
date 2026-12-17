@@ -1,7 +1,7 @@
 import { formatCurrency } from '../../shared/utils/currency';
 import { isoDateToBr } from '../../shared/utils/date';
 import type { StatementSection } from '../../domain/services/financialStatement';
-import type { StatementDetail } from '../../domain/services/statementExport';
+import { STATEMENT_SECTIONS, type StatementDetail } from '../../domain/services/statementExport';
 import { signedChartScale } from './chartScale';
 
 export type ReportMode = 'realized' | 'forecast';
@@ -90,5 +90,5 @@ export function planningOverview(rows: readonly { start: string; end: string; ba
 
 /** Detailed preset deliberately limits sharing to the cash statement; other modules are opt-in. */
 export function statementPreset(detail: StatementDetail): { detail: StatementDetail; sections: StatementSection[] } {
-  return { detail, sections: detail === 'summary' ? ['summary'] : ['summary', 'movements'] };
+  return { detail, sections: detail === 'summary' ? ['summary'] : detail === 'followup' ? STATEMENT_SECTIONS.map(s=>s.id) : ['summary', 'movements'] };
 }

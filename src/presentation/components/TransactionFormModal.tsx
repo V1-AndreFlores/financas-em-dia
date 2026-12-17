@@ -55,6 +55,7 @@ export function TransactionFormModal({
   const [categoryId, setCategoryId] = useState('');
   const [accountId, setAccountId] = useState('');
   const [status, setStatus] = useState<TransactionStatus>('paid');
+  const [estimatedAmount, setEstimatedAmount] = useState(false);
   const [notes, setNotes] = useState('');
 
   useEffect(() => {
@@ -69,6 +70,7 @@ export function TransactionFormModal({
     setCategoryId(transaction.categoryId);
     setAccountId(transaction.accountId);
     setStatus(transaction.status);
+    setEstimatedAmount(!!transaction.estimatedAmount);
     setNotes(transaction.notes ?? '');
   }, [transaction, visible]);
 
@@ -82,7 +84,7 @@ export function TransactionFormModal({
     [categories, type, transaction?.categoryId],
   );
 
-  const dirty = !!transaction && draftChanged([transaction.type,transaction.description,transaction.amountInCents,isoDateToBr(transaction.date),transaction.categoryId,transaction.accountId,transaction.status,transaction.notes ?? ''],[type,description,amountInCents,date,categoryId,accountId,status,notes]);
+  const dirty = !!transaction && (estimatedAmount !== !!transaction.estimatedAmount || draftChanged([transaction.type,transaction.description,transaction.amountInCents,isoDateToBr(transaction.date),transaction.categoryId,transaction.accountId,transaction.status,transaction.notes ?? ''],[type,description,amountInCents,date,categoryId,accountId,status,notes]));
   const close = () => requestDiscard(dirty,onRequestClose);
   const changeDate = (value: string) => { setDate(value); const parsed=brDateToIso(value); if(parsed) setStatus(current=>suggestedEntryStatus(current,parsed,todayIsoDate())); };
   const save = () => {
@@ -120,6 +122,10 @@ export function TransactionFormModal({
       return;
     }
 
+    if (status !== transaction.status) {
+      onValidationError('Confirme a situação', 'Use a opção de confirmação ou marcar como pendente nas ações do lançamento.');
+      return;
+    }
     onSave({
       ...transaction,
       type,
@@ -129,6 +135,7 @@ export function TransactionFormModal({
       categoryId,
       accountId,
       status,
+      estimatedAmount: status === 'pending' && estimatedAmount ? true : undefined,
       notes: notes.trim() || undefined,
       updatedAt: new Date().toISOString(),
     });
@@ -156,17 +163,18 @@ export function TransactionFormModal({
           valueInCents={amountInCents}
           onChangeValue={setAmountInCents}
         />
-        <DateInput leadingIcon="calendar-outline" compact label="Data" onChangeText={changeDate} value={date} />
+        <DateInput leadingIcon="calendar-outline" compact label={transaction?.originalDueDate ? (status === 'paid' ? 'Data efetiva' : 'Data prevista') : 'Data'} editable={!transaction?.originalDueDate || status === 'paid'} onChangeText={changeDate} value={date} />
+        {transaction?.originalDueDate && <AppText variant="caption" color="muted">Vencimento original: {isoDateToBr(transaction.originalDueDate)}. {status === 'pending' ? ' Altere a previsão nas ações do lançamento.' : ''}</AppText>}
+        {status === 'pending' && <EntryOptions label="Valor informado" value={estimatedAmount ? 'estimated' : 'confirmed'} onChange={value => setEstimatedAmount(value === 'estimated')} options={[
+          { id: 'confirmed', label: 'Confirmado' }, { id: 'estimated', label: 'Estimado' },
+        ]} />}
 
         <ChoiceField compact icon="wallet-outline" label="Conta ou carteira" value={accountId}
           options={accounts.filter(account => account.isActive || account.id === transaction?.accountId).map(account => ({ ...account, name: account.isActive ? account.name : `${account.name} (inativa)` }))}
           onChange={setAccountId} />
         <ChoiceField key={type} compact icon="pricetag-outline" label="Categoria" value={categoryId} hierarchical options={hierarchicalChoices(categories,availableCategories)} onChange={setCategoryId} />
 
-        <EntryOptions label="Situação" value={status} onChange={next=>setStatus(suggestedEntryStatus(next,brDateToIso(date) ?? todayIsoDate(),todayIsoDate()))} options={[
-          { id: 'paid', label: entryPaidLabel(type), icon: 'checkmark-circle-outline', tone: 'income' },
-          { id: 'pending', label: type === 'expense' ? 'A pagar' : 'A receber', icon: 'time-outline' },
-        ]} />
+        <AppText variant="caption" color="muted">Situação: {status === 'paid' ? entryPaidLabel(type) : type === 'expense' ? 'A pagar' : 'A receber'}. Use as ações do registro para alterá-la.</AppText>
 
         <DetailDisclosure title="Mais opções">
           <FormTextInput

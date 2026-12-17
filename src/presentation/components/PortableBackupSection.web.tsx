@@ -79,7 +79,7 @@ export function PortableBackupSection({ disabled }: { disabled: boolean }) {
   return (
     <AppCard style={styles.section}>
       <AppText variant="subtitle">Backup externo</AppText>
-      <AppText color="muted">Salve uma cópia criptografada e guarde a chave de recuperação separadamente. O aplicativo não envia os arquivos pela internet.</AppText>
+      <AppText color="muted">Salve uma cópia criptografada e guarde a chave de recuperação separadamente. Salve fora do aplicativo e verifique o arquivo antes de desinstalar. O aplicativo não envia os arquivos pela internet.</AppText>
       <AppButton title="Criar backup criptografado" variant="secondary" disabled={disabled || busy} onPress={() => { setNotice(''); setMode('export'); }} fullWidth />
       <AppButton title="Restaurar backup criptografado" variant="secondary" disabled={disabled || busy} onPress={() => { setNotice(''); setMode('import'); }} fullWidth />
       {notice ? <AppText accessibilityLiveRegion="polite">{notice}</AppText> : null}
@@ -96,7 +96,9 @@ export function PortableBackupSection({ disabled }: { disabled: boolean }) {
           <AppButton title="Gerar chave e backup" disabled={busy} onPress={prepare} fullWidth />
         </> : mode === 'import' ? preview ? <>
           <AppText color="muted">Cópia de {new Date(preview.createdAt).toLocaleString('pt-BR')}. {preview.snapshot.transactions.length} lançamentos, {preview.snapshot.accounts.length} contas e {preview.snapshot.categories.length} categorias, {preview.snapshot.creditCards?.length ?? 0} cartões e {preview.snapshot.creditCardPurchases?.filter(p=>!p.consolidatedInvoice).length ?? 0} compras de cartão, {preview.snapshot.creditCardPurchases?.filter(p=>p.consolidatedInvoice).length ?? 0} faturas informadas e {preview.snapshot.creditCardPayments?.length ?? 0} pagamentos de fatura e {preview.snapshot.debts?.length ?? 0} dívidas e {preview.snapshot.incomeRecords?.length ?? 0} composições de renda e {preview.snapshot.budgets?.length ?? 0} orçamentos e {preview.snapshot.goals?.length ?? 0} metas.</AppText>
-          <AppText>Os dados atuais serão substituídos, sem mesclagem. O bloqueio e a cópia interna serão mantidos. Faça backup dos dados atuais antes de continuar.</AppText>
+          <AppText accessibilityLiveRegion="polite" color="income">Backup validado. Nenhum dado foi substituído.</AppText>
+          <AppText>Se confirmar, os dados atuais serão substituídos, sem mesclagem. O bloqueio e a cópia interna serão mantidos. Faça backup dos dados atuais antes de continuar.</AppText>
+          <AppButton title="Concluir sem restaurar" variant="secondary" disabled={busy} onPress={() => { reset(); setNotice('Backup validado. Seus dados atuais não foram alterados.'); }} fullWidth />
           <AppButton title="Substituir dados atuais" variant="danger" disabled={busy} onPress={restore} fullWidth />
         </> : <>
           <AppButton title={file ? 'Selecionar outro arquivo' : 'Selecionar arquivo'} variant="secondary" disabled={busy} onPress={chooseFile} fullWidth />

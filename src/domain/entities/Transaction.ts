@@ -18,6 +18,7 @@ export interface RecurrenceTemplate {
   amountInCents: number;
   categoryId: string;
   accountId: string;
+  estimatedAmount?: true;
   notes?: string;
 }
 
@@ -39,7 +40,11 @@ export interface FinancialTransaction {
   type: TransactionType;
   description: string;
   amountInCents: number;
+  /** Data do fluxo: prevista enquanto pendente e efetiva após confirmação. */
   date: string;
+  originalDueDate?: string;
+  plannedPaymentDate?: string;
+  estimatedAmount?: true;
   categoryId: string;
   accountId: string;
   status: TransactionStatus;

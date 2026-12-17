@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, AppState, StyleSheet, View } from 'react-native';
+import { AppState, StyleSheet, View } from 'react-native';
 import { Provider } from 'react-redux';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { StatusBar } from 'expo-status-bar';
@@ -8,10 +8,7 @@ import { AppNavigator } from './src/application/navigation/AppNavigator';
 import { cleanupAndroidBackupFiles } from './src/infrastructure/backup/androidBackupFiles';
 import { cleanupStatementFiles } from './src/infrastructure/reports/statementFiles';
 import { appDataRepository } from './src/infrastructure/persistence/appDataRepository';
-import { securityService } from './src/infrastructure/security/securityService';
-import { upgradeSubcategoryCatalog } from './src/domain/services/subcategoryCatalog';
-import { upgradeCategoryCatalog } from './src/domain/services/categoryCatalog';
-import { normalizeAppSnapshot } from './src/infrastructure/seed/normalizeAppSnapshot';
+import { loadAndPrepareSnapshot } from './src/infrastructure/seed/preparePersistedSnapshot';
 import { AppText } from './src/presentation/components/AppText';
 import { AppLockScreen } from './src/presentation/screens/AppLockScreen';
 import { AppSplashScreen } from './src/presentation/screens/AppSplashScreen';
@@ -29,7 +26,6 @@ import { creditCardsReplaced } from './src/features/creditCards/creditCardsSlice
 import { appHydrated, appHydrationFailed } from './src/features/app/appSlice';
 import { categoriesReplaced } from './src/features/categories/categoriesSlice';
 import {
-  appLockModeChanged,
   settingsReplaced,
 } from './src/features/settings/settingsSlice';
 import { transactionsReplaced } from './src/features/transactions/transactionsSlice';
@@ -41,8 +37,6 @@ function BootstrapContent() {
   const isHydrated = useAppSelector((state) => state.app.isHydrated);
   const hydrationError = useAppSelector((state) => state.app.hydrationError);
   const lockMode = useAppSelector((state) => state.settings.appLockMode);
-  const transactions = useAppSelector((state) => state.transactions?.items ?? []);
-  const settings = useAppSelector((state) => state.settings);
   const { theme, resolvedMode } = useAppTheme();
   const [hasSplashDurationElapsed, setHasSplashDurationElapsed] = useState(false);
   const [isSecurityReady, setIsSecurityReady] = useState(false);
@@ -66,9 +60,7 @@ function BootstrapContent() {
 
     const hydrate = async () => {
       try {
-        const snapshot = upgradeSubcategoryCatalog(upgradeCategoryCatalog(normalizeAppSnapshot(await appDataRepository.load())));
-
-        await appDataRepository.save(snapshot);
+        const snapshot = await loadAndPrepareSnapshot(appDataRepository);
 
         if (!isMounted) {
           return;
@@ -92,13 +84,12 @@ function BootstrapContent() {
         } catch {
           // Falhas do serviço do sistema não interrompem o acesso aos dados financeiros.
         }
-      } catch (error) {
+      } catch {
         if (!isMounted) {
           return;
         }
 
-        const message =
-          error instanceof Error ? error.message : 'Não foi possível carregar os dados locais.';
+        const message = 'Não foi possível carregar os dados locais. Feche e abra o aplicativo novamente. Não desinstale nem limpe os dados se precisar recuperá-los.';
         dispatch(appHydrationFailed(message));
       }
     };
@@ -115,31 +106,10 @@ function BootstrapContent() {
       return;
     }
 
-    let isMounted = true;
-
-    const prepareSecurity = async () => {
-      if (lockMode === 'pin' && !(await securityService.hasPin())) {
-        dispatch(appLockModeChanged('none'));
-
-        if (isMounted) {
-          setIsUnlocked(true);
-          setIsSecurityReady(true);
-        }
-        return;
-      }
-
-      if (isMounted) {
-        setIsUnlocked(lockMode === 'none');
-        setIsSecurityReady(true);
-      }
-    };
-
-    void prepareSecurity();
-
-    return () => {
-      isMounted = false;
-    };
-  }, [dispatch, isHydrated, lockMode]);
+    // A ausência da credencial não autoriza desativar o bloqueio.
+    setIsUnlocked(lockMode === 'none');
+    setIsSecurityReady(true);
+  }, [isHydrated, lockMode]);
 
   useEffect(() => {
     const subscription = AppState.addEventListener('change', (nextState) => {
@@ -164,11 +134,10 @@ function BootstrapContent() {
   if (!isHydrated) {
     return (
       <View style={[styles.loadingContainer, { backgroundColor: theme.colors.background }]}> 
-        <ActivityIndicator size="large" color={theme.colors.primary} />
         <AppText variant="title" style={styles.loadingTitle}>
           Finanças em Dia
         </AppText>
-        <AppText color="muted">
+        <AppText accessibilityRole="alert" color="muted">
           {hydrationError ?? 'Preparando seus dados financeiros...'}
         </AppText>
       </View>

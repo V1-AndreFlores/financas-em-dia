@@ -46,6 +46,7 @@ export function validateCreditCardPayments(value: unknown, accounts: Account[], 
     const account = accountMap.get(p.accountId);
     const key = invoiceKey(p.cardId, p.dueDate);
     const invoice = invoiceMap.get(key);
+    if (invoice?.estimatedAmount) throw new Error('Confirme o valor total da fatura antes de registrar o pagamento.');
     if (typeof p.id !== 'string' || !p.id.trim() || ids.has(p.id) || !invoice || !account || account.type === 'benefit' ||
         typeof p.paymentDate !== 'string' || !parseIsoDate(p.paymentDate) || p.paymentDate < account.initialBalanceDate || p.paymentDate < invoice.closingDate ||
         !Number.isSafeInteger(p.amountInCents) || p.amountInCents <= 0 || typeof p.createdAt !== 'string' || !Number.isFinite(Date.parse(p.createdAt))) {
@@ -89,6 +90,6 @@ export function withCardPaymentTransactions(transactions: FinancialTransaction[]
   const names = new Map(cards.map(c => [c.id, c.name]));
   return [...transactions, ...payments.map((p): CashMovement => ({ id: `card-payment:${p.id}`, cardPaymentId: p.id,
     description: `Pagamento de fatura · ${names.get(p.cardId) ?? 'Cartão'}`, type: 'expense', status: 'paid',
-    amountInCents: p.amountInCents, date: p.paymentDate, accountId: p.accountId, categoryId: 'category-other',
+    amountInCents: p.amountInCents, date: p.paymentDate, originalDueDate: p.dueDate, accountId: p.accountId, categoryId: 'category-other',
     notes: `Fatura ${p.dueDate} · correções em Compras e faturas`, createdAt: p.createdAt, updatedAt: p.createdAt }))];
 }

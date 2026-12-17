@@ -1,7 +1,6 @@
 import type { AppSnapshot } from '../entities/AppSnapshot';
 import { addDaysToIso, addMonthsToIso, parseIsoDate } from '../../shared/utils/date';
 import { getFinancialPeriod } from '../../shared/utils/financialPeriod';
-import { extendOpenEndedRecurringTransactions } from '../../shared/utils/transactionSeries';
 import { calculateAccountBalances } from './financialBalance';
 import { buildConsolidatedMovements } from './financialConsolidation';
 import { debtHasSchedule, debtOutstanding } from './debtPayments';
@@ -44,9 +43,7 @@ export function buildFinancialPlan(data: PlanningData, asOf: string, startDay: n
     return { start, end };
   });
   const horizonEnd = periods[months - 1]!.end;
-  const generated = extendOpenEndedRecurringTransactions(data.transactions, horizonEnd);
-  const projectedRecurrences = generated.filter(t => t.date <= horizonEnd);
-  const consolidated = buildConsolidatedMovements({...data, transactions: [...data.transactions, ...projectedRecurrences]}, asOf);
+  const consolidated = buildConsolidatedMovements(data, asOf, horizonEnd);
   const movements = consolidated.cash;
   const accountMap = new Map(data.accounts.map(a => [a.id, a]));
   const bank = movements.filter(t => accountMap.has(t.accountId) && accountMap.get(t.accountId)!.type !== 'benefit');
@@ -101,10 +98,7 @@ export function buildFinancialPlan(data: PlanningData, asOf: string, startDay: n
     lastCardDue: latest(commitments.filter(c => c.kind === 'card').map(c => c.dueDate)),
     lastDebtDue: latest(commitments.filter(c => c.kind !== 'card').map(c => c.dueDate)),
     lastManualInstallmentDue: latest(operating.filter(t => t.status === 'pending' && t.installment).map(t => t.date)),
-    estimatedRecurrences: projectedRecurrences.length,
-    // O gerador existente limita cada série a 600 ocorrências por sincronização.
-    recurrenceLimitReached: [...generated.reduce((m, t) => {
-      const id = t.recurring!.groupId; m.set(id, (m.get(id) ?? 0) + 1); return m;
-    }, new Map<string, number>()).values()].some(n => n >= 600),
+    estimatedRecurrences: consolidated.estimatedRecurrenceIds.size,
+    recurrenceLimitReached: consolidated.recurrenceLimitReached,
   };
 }

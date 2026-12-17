@@ -16,6 +16,7 @@ interface BaseTransactionInput {
   accountId: string;
   status: TransactionStatus;
   notes?: string;
+  estimatedAmount?: true;
 }
 
 const OPEN_ENDED_BATCH_SIZE = 12;
@@ -35,6 +36,7 @@ function createBaseTransaction(
     categoryId: input.categoryId,
     accountId: input.accountId,
     status: input.status,
+    ...(input.estimatedAmount && input.status === 'pending' ? { estimatedAmount: true as const } : {}),
     notes: input.notes,
     createdAt: now,
     updatedAt: now,
@@ -82,6 +84,7 @@ function monthEndAnchor(input: BaseTransactionInput) {
   while (!monthEndOccurrence(input.date, offset).endsWith('-31')) offset++;
   return { type: input.type, description: input.description, amountInCents: input.amountInCents,
     accountId: input.accountId, categoryId: input.categoryId, notes: input.notes,
+    ...(input.estimatedAmount ? { estimatedAmount: true as const } : {}),
     date: monthEndOccurrence(input.date, offset), anchorOccurrence: offset + 1 };
 }
 
@@ -126,7 +129,12 @@ export function createOpenEndedRecurringTransactions(
   monthEnd = false,
 ): FinancialTransaction[] {
   validateMonthEnd(input, frequency, monthEnd);
-  const template = monthEnd ? monthEndAnchor(input) : undefined;
+  const template = monthEnd ? monthEndAnchor(input) : {
+    type: input.type, description: input.description, amountInCents: input.amountInCents,
+    accountId: input.accountId, categoryId: input.categoryId, notes: input.notes,
+    ...(input.estimatedAmount ? { estimatedAmount: true as const } : {}),
+    date: input.date, anchorOccurrence: 1,
+  };
   const now = new Date().toISOString();
   const groupId = createId('recurring');
 
@@ -144,7 +152,7 @@ export function createOpenEndedRecurringTransactions(
       frequency,
       isOpenEnded: true,
       seriesStartDate: input.date,
-      ...(template ? { template } : {}),
+      template: { ...template },
     },
   }));
 }
@@ -154,12 +162,13 @@ function generationDate(transaction: FinancialTransaction): string {
   const template = recurring?.template;
   return recurring && template
     ? addRecurrenceDate(template.date, recurring.current - template.anchorOccurrence, recurring.frequency)
-    : transaction.date;
+    : transaction.originalDueDate ?? transaction.date;
 }
 
 export function extendOpenEndedRecurringTransactions(
   transactions: FinancialTransaction[],
   targetDate: string,
+  mode: 'persist' | 'projection' = 'persist',
 ): FinancialTransaction[] {
   const groups = new Map<string, FinancialTransaction[]>();
 
@@ -174,7 +183,7 @@ export function extendOpenEndedRecurringTransactions(
   });
 
   const generated: FinancialTransaction[] = [];
-  const now = new Date().toISOString();
+  const now = mode === 'persist' ? new Date().toISOString() : '';
 
   groups.forEach((group) => {
     const ordered = [...group].sort((a, b) => {
@@ -191,6 +200,19 @@ export function extendOpenEndedRecurringTransactions(
     const excludedOccurrences = new Set(
       ordered.flatMap((item) => item.recurring?.excludedOccurrences ?? []),
     );
+    // Legados sem modelo: preservar a âncora original se a data da última
+    // ocorrência ainda corresponde à sequência. Não reescrever datas existentes.
+    const recurring = latest.recurring;
+    const originalDate = recurring.seriesStartDate;
+    const originalMatches = parseIsoDate(originalDate) &&
+      addRecurrenceDate(originalDate, recurring.current - 1, recurring.frequency) === (latest.originalDueDate ?? latest.date);
+    const template = recurring.template ?? {
+      type: latest.type, description: latest.description, amountInCents: latest.amountInCents,
+      accountId: latest.accountId, categoryId: latest.categoryId, notes: latest.notes,
+      date: originalMatches ? originalDate : latest.originalDueDate ?? latest.date,
+      ...(latest.estimatedAmount ? { estimatedAmount: true as const } : {}),
+      anchorOccurrence: originalMatches ? 1 : recurring.current,
+    };
     let generatedForGroup = 0;
 
     while (
@@ -206,12 +228,9 @@ export function extendOpenEndedRecurringTransactions(
         offset += 1
       ) {
         const current = (batchStart.recurring?.current ?? 0) + offset;
-        const template = batchStart.recurring?.template;
-        const date = addRecurrenceDate(
-          template?.date ?? batchStart.date,
-          template ? current - template.anchorOccurrence : offset,
-          batchStart.recurring?.frequency ?? 'monthly',
-        );
+        const date = addRecurrenceDate(template.date, current - template.anchorOccurrence, recurring.frequency);
+        if (!parseIsoDate(date)) return;
+        if (mode === 'projection' && date > targetDate) return;
 
         if (excludedOccurrences.has(current)) {
           latest = {
@@ -220,27 +239,30 @@ export function extendOpenEndedRecurringTransactions(
             recurring: {
               ...batchStart.recurring!,
               current,
+              template: { ...template },
             },
           };
           continue;
         }
 
+        const { originalDueDate: _original, plannedPaymentDate: _planned, estimatedAmount: _estimate, ...base } = batchStart;
         const next: FinancialTransaction = {
-          ...batchStart,
-          ...(template ? { type: template.type, description: template.description,
-            amountInCents: template.amountInCents, categoryId: template.categoryId,
-            accountId: template.accountId, notes: template.notes } : {}),
-          id: createId('transaction'),
+          ...base,
+          ...(template.estimatedAmount ? { estimatedAmount: true as const } : {}),
+          type: template.type, description: template.description,
+          amountInCents: template.amountInCents, categoryId: template.categoryId,
+          accountId: template.accountId, notes: template.notes,
+          id: mode === 'projection' ? `projected-recurrence:${JSON.stringify([recurring.groupId, current])}` : createId('transaction'),
           date,
           status: 'pending',
-          createdAt: now,
-          updatedAt: now,
+          createdAt: mode === 'projection' ? `${date}T00:00:00.000Z` : now,
+          updatedAt: mode === 'projection' ? `${date}T00:00:00.000Z` : now,
           recurring: {
             ...batchStart.recurring!,
             current,
             total: null,
             isOpenEnded: true,
-            template: template ? { ...template } : undefined,
+            template: { ...template },
             excludedOccurrences:
               excludedOccurrences.size > 0
                 ? [...excludedOccurrences].sort((a, b) => a - b)
@@ -256,6 +278,18 @@ export function extendOpenEndedRecurringTransactions(
   });
 
   return generated;
+}
+
+/** Consulta determinística, limitada ao horizonte e sem criar registros editáveis. */
+export function projectOpenEndedRecurringTransactions(transactions: FinancialTransaction[], horizonEnd: string) {
+  if (!parseIsoDate(horizonEnd)) throw new Error('Horizonte de recorrências inválido.');
+  const generated = extendOpenEndedRecurringTransactions(transactions, horizonEnd, 'projection');
+  const counts = new Map<string, number>();
+  for (const item of generated) {
+    const id = item.recurring!.groupId;
+    counts.set(id, (counts.get(id) ?? 0) + 1);
+  }
+  return { generated, limitReached: [...counts.values()].some(count => count >= MAX_GENERATED_PER_SYNC) };
 }
 
 export function createInstallmentTransactions(

@@ -168,6 +168,7 @@ export function AppModal({
         >
           <View
             accessible={false}
+            accessibilityViewIsModal={true}
             style={[
               styles.content,
               presentation === 'bottom'

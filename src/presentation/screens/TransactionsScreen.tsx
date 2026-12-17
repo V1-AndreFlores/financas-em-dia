@@ -12,15 +12,13 @@ import { isoDateToBr, todayIsoDate } from '../../shared/utils/date';
 import { groupTransactionsByDate, normalizeTransactionSearch, transactionDateHeading, transactionListSummary } from '../models/transactionList';
 
 import { commitTransfer, commitTransactionBatch, deleteTransactionScope, editTransactionScope } from '../../application/store';
+import { findFinancialQualityIssues } from '../../domain/services/financialDataQuality';
 import { buildConsolidatedMovements } from '../../domain/services/financialConsolidation';
 import { pendingInstallmentIds, type BatchOperation } from '../../domain/services/transactionBatch';
 import { planTransactionEdit } from '../../domain/services/transactionEditing';
 import { planTransactionDeletion, type TransactionDeletionScope } from '../../domain/services/transactionDeletion';
-import { useAppDispatch, useAppSelector } from '../../application/store/hooks';
+import { useAppSelector } from '../../application/store/hooks';
 import type { FinancialTransaction } from '../../domain/entities/Transaction';
-import {
-  transactionStatusChanged,
-} from '../../features/transactions/transactionsSlice';
 import {
   getFinancialPeriod,
   getFinancialPeriodReferenceDate,
@@ -39,6 +37,7 @@ import {
   TransactionFiltersModal,
   type TransactionAdvancedFilters,
 } from '../components/TransactionFiltersModal';
+import { TransactionTimingSheet } from '../components/TransactionTimingSheet';
 import { TransactionFormModal } from '../components/TransactionFormModal';
 import { TransactionBatchModal, type BatchSession } from '../components/TransactionBatchModal';
 import { AppText } from '../components/AppText';
@@ -56,7 +55,6 @@ interface FeedbackDialogState {
 }
 
 export function TransactionsScreen({ navigation, route }: BottomTabScreenProps<RootTabParamList, 'Lancamentos'>) {
-  const dispatch = useAppDispatch();
   const focused = useIsFocused();
   const { theme } = useAppTheme();
   const { width, fontScale } = useWindowDimensions();
@@ -72,6 +70,9 @@ export function TransactionsScreen({ navigation, route }: BottomTabScreenProps<R
   const purchases = useAppSelector(state => state.creditCardPurchases.items);
   const today = todayIsoDate();
   const cashMovements = useMemo(() => buildConsolidatedMovements({accounts,categories,transactions,creditCards:cards,creditCardPurchases:purchases,creditCardPayments:payments,debts,incomeRecords}, today).movements, [accounts,categories,transactions,payments,cards,purchases,debts,incomeRecords,today]);
+  const quality = useMemo(() => new Map(findFinancialQualityIssues({accounts,categories,transactions,creditCards:cards,creditCardPurchases:purchases,creditCardPayments:payments,debts,incomeRecords}, today)
+    .map(issue => [issue.transactionId, issue.kind === 'possible-invoice-duplicate' ? 'Possível duplicidade com fatura. Confira o registro.' : 'Confira a recorrência do 13º salário.'])),
+    [accounts,categories,transactions,payments,cards,purchases,debts,incomeRecords,today]);
   const openCommitment = (key: string) => {
     const target = dueDestination(key);
     if (target?.module === 'cards') navigation.navigate('Adicionar', {shortcut:'cards',cardId:target.cardId,dueDate:target.dueDate});
@@ -91,6 +92,7 @@ export function TransactionsScreen({ navigation, route }: BottomTabScreenProps<R
   const [filtersVisible, setFiltersVisible] = useState(false);
   const [selectedTransaction, setSelectedTransaction] =
     useState<FinancialTransaction | null>(null);
+  const [timingSession, setTimingSession] = useState<{ item: FinancialTransaction; mode: 'delay' | 'status'; items: typeof transactions; accounts: typeof accounts; categories: typeof categories } | null>(null);
   const [editTransaction, setEditTransaction] =
     useState<FinancialTransaction | null>(null);
   const [editDraft, setEditDraft] = useState<FinancialTransaction | null>(null);
@@ -194,11 +196,11 @@ export function TransactionsScreen({ navigation, route }: BottomTabScreenProps<R
     const id = route.params?.transactionId;
     if (!focused || !id) return;
     navigation.setParams({ transactionId: undefined });
-    if (selectedTransaction || editTransaction || editDraft || deleteTransaction || batchSession || transferSession || filtersVisible || feedbackDialog || transitionTimer.current) return;
+    if (timingSession || selectedTransaction || editTransaction || editDraft || deleteTransaction || batchSession || transferSession || filtersVisible || feedbackDialog || transitionTimer.current) return;
     const item = transactions.find(t => t.id === id);
     if (item && !item.transferId) { setSelectionMode(false); setSelectedIds([]); setSelectedTransaction(item); }
     else setFeedbackDialog({ title: 'Registro indisponível', message: 'O lançamento não está mais disponível nesta lista.' });
-  }, [focused, route.params?.transactionId, navigation, transactions, selectedTransaction, editTransaction, editDraft, deleteTransaction, batchSession, transferSession, filtersVisible, feedbackDialog]);
+  }, [focused, route.params?.transactionId, navigation, transactions, timingSession, selectedTransaction, editTransaction, editDraft, deleteTransaction, batchSession, transferSession, filtersVisible, feedbackDialog]);
 
   const groupedTransactions = useMemo(() => groupTransactionsByDate(filteredTransactions), [filteredTransactions]);
 
@@ -253,23 +255,14 @@ export function TransactionsScreen({ navigation, route }: BottomTabScreenProps<R
     filters.maximumAmountInCents > 0,
   ].filter(Boolean).length;
 
-  const changeSelectedStatus = () => {
-    if (!selectedTransaction) {
-      return;
-    }
-
-    if (selectedTransaction.status !== 'paid' && selectedTransaction.date > todayIsoDate()) {
-      setSelectedTransaction(null);
-      setFeedbackDialog({ title: 'Data futura', message: 'Para confirmar o pagamento ou recebimento, ajuste a data para o dia em que aconteceu.' });
-      return;
-    }
-    dispatch(
-      transactionStatusChanged({
-        id: selectedTransaction.id,
-        status: selectedTransaction.status === 'paid' ? 'pending' : 'paid',
-      }),
-    );
+  const openTiming = (mode: 'delay' | 'status') => {
+    const item = transactions.find(t => t.id === selectedTransaction?.id);
     setSelectedTransaction(null);
+    if (!item) return;
+    transitionTimer.current = setTimeout(() => {
+      setTimingSession({ item, mode, items: transactions, accounts, categories });
+      transitionTimer.current = null;
+    }, MODAL_TRANSITION_DELAY);
   };
 
   const openEdit = () => {
@@ -460,7 +453,8 @@ export function TransactionsScreen({ navigation, route }: BottomTabScreenProps<R
                 groupedByDate
                 card
                 category={categories.find(c=>c.id===transaction.categoryId)} parentCategory={categories.find(c=>c.id===categories.find(x=>x.id===transaction.categoryId)?.parentId)} categoryName={categoryMap.get(transaction.categoryId) ?? 'Sem categoria'}
-                accountName={transaction.commitment ? 'Conta a definir no pagamento' : accountMap.get(transaction.accountId) ?? 'Conta removida'}
+                reviewNote={quality.get(transaction.id)}
+                accountName={transaction.commitment ? (transaction.commitment.accountId ? `${accountMap.get(transaction.commitment.accountId)} (prevista)` : 'Conta a definir no pagamento') : accountMap.get(transaction.accountId) ?? 'Conta removida'}
                 selected={selectionMode && !transaction.commitment && !transaction.transferId && !transaction.cardPaymentId && !transaction.debtPaymentId && !transaction.incomeReceiptId ? selectedSet.has(transaction.id) : undefined}
                 onPress={transaction.commitment ? (selectionMode ? undefined : () => openCommitment(transaction.commitment!.key)) : (transaction.cardPaymentId || transaction.debtPaymentId || transaction.incomeReceiptId) ? undefined : transaction.transferId ? (selectionMode ? undefined : () => setTransferSession({ items: transactions, accounts, transferId: transaction.transferId })) : () => selectionMode ? setSelectedIds(current => current.includes(transaction.id) ? current.filter(id => id !== transaction.id) : [...current, transaction.id]) : setSelectedTransaction(transaction)}
               />
@@ -489,8 +483,11 @@ export function TransactionsScreen({ navigation, route }: BottomTabScreenProps<R
                 ? 'Marcar como pendente'
                 : selectedTransaction?.type === 'income' ? 'Confirmar recebimento' : 'Confirmar pagamento',
             variant: 'secondary',
-            onPress: changeSelectedStatus,
+            onPress: () => openTiming('status'),
           },
+          ...(selectedTransaction?.type === 'expense' && selectedTransaction.status === 'pending' ? [{
+            title: selectedTransaction.plannedPaymentDate ? 'Alterar data prevista' : 'Adiar pagamento', variant: 'secondary' as const, onPress: () => openTiming('delay'),
+          }] : []),
           ...(selectedTransaction && duplicateEntryDraft(selectedTransaction) ? [{
             title: 'Duplicar lançamento', variant: 'secondary' as const, onPress: () => {
               const id = selectedTransaction.id;
@@ -513,6 +510,14 @@ export function TransactionsScreen({ navigation, route }: BottomTabScreenProps<R
       {transferSession && <TransferFormModal session={transferSession} onClose={() => setTransferSession(null)} onCommit={confirmTransfer} />}
 
       {batchSession && <TransactionBatchModal session={batchSession} onClose={() => setBatchSession(null)} onCommit={confirmBatch} />}
+
+      {timingSession && <TransactionTimingSheet item={timingSession.item} mode={timingSession.mode}
+        onClose={() => setTimingSession(null)} onSave={async draft => {
+          const result = await editTransactionScope(draft, 'single', timingSession.items, timingSession.accounts, timingSession.categories);
+          if (result.warnings) {
+            transitionTimer.current = setTimeout(() => { setFeedbackDialog({ title: 'Alterações salvas', message: 'Os lembretes não puderam ser sincronizados.' }); transitionTimer.current = null; }, MODAL_TRANSITION_DELAY);
+          }
+        }} />}
 
       <TransactionFormModal
         visible={editTransaction !== null}

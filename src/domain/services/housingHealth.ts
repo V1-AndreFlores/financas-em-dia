@@ -1,7 +1,6 @@
 import type { PlanningData } from './financialPlanning';
 import { addMonthsToIso, parseIsoDate } from '../../shared/utils/date';
 import { getFinancialPeriod } from '../../shared/utils/financialPeriod';
-import { extendOpenEndedRecurringTransactions } from '../../shared/utils/transactionSeries';
 import { calculateAccountBalances } from './financialBalance';
 import { buildConsolidatedMovements } from './financialConsolidation';
 import { debtHasSchedule, debtOutstanding } from './debtPayments';
@@ -23,8 +22,7 @@ export function buildHousingHealth(data: PlanningData, today: string, startDay: 
   const accounts = data.accounts.filter(a => a.type !== 'benefit');
   const bankIds = new Set(accounts.map(a => a.id));
   const debts = data.debts ?? [];
-  const generated = extendOpenEndedRecurringTransactions(data.transactions, period.end);
-  const consolidated = buildConsolidatedMovements({...data, transactions: [...data.transactions, ...generated]}, today);
+  const consolidated = buildConsolidatedMovements(data, today, period.end);
   const movements = consolidated.cash.filter(t => bankIds.has(t.accountId));
   const operating = movements.filter(t => !t.transferId);
   const totals = (items: typeof operating) => ({

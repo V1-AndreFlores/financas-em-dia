@@ -33,12 +33,13 @@ export function FilterChip({ label, icon, selected, onPress }: FilterChipProps) 
         },
       ]}
     >
-      {icon && <Ionicons name={icon} size={17} color={selected ? theme.colors.onPrimary : theme.colors.primary} />}
+      {icon && <Ionicons accessible={false} name={icon} size={17} color={selected ? theme.colors.onPrimary : theme.colors.primary} />}
       <AppText
         variant="caption"
         style={{
           color: selected ? theme.colors.onPrimary : theme.colors.text,
           fontWeight: '600',
+          flexShrink: 1,
         }}
       >
         {label}
@@ -54,6 +55,7 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     paddingHorizontal: designTokens.control.horizontalPadding,
     minHeight: 44,
+    maxWidth: '100%',
     justifyContent: 'center',
     paddingVertical: 8,
   },

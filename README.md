@@ -1,6 +1,6 @@
 # Finanças em Dia
 
-Versão declarada: **1.1.6**. Linha de desenvolvimento: UX10M4 (simplificação de dívidas, contas e categorias; candidata à validação técnica local). UX10M3 tecnicamente aprovada no ambiente do desenvolvedor (344/344 testes e 258 arquivos). A validação manual integrada restante será priorizada no Android, conforme alinhamento de 14/12/2026. Não publicar antes de concluir a validação Android, os ajustes decorrentes e a verificação de atualização e recuperação dos dados.
+Versão declarada: **1.1.6**. Linha de desenvolvimento: UX10M24 (candidata à validação integrada e ao APK Preview). Os patches UX10M20–UX10M24 devem ser aplicados em sequência. Não publicar sem validar a preservação de dados, a recuperação por backup externo e a atualização via Google Play com dados fictícios. Não houve alteração de versionName/versionCode nesta etapa.
 
 Aplicativo mobile e Web, offline-first, para controle financeiro pessoal, em português do Brasil. React Native, Expo SDK 57 e TypeScript, Redux Toolkit, React Navigation, AsyncStorage na Web e SQLite no ambiente nativo.
 
@@ -19,7 +19,7 @@ Atalhos: `npm run android`, `npm run ios`, `npm run start:clear`. Validar em bas
 
 ## Funcionalidades
 
-Visão financeira por ciclo, lançamentos únicos/recorrentes/parcelados, contas e transferências, categorias e subcategorias opcionais, cartões por fatura ou por compra, dívidas, receitas líquidas únicas ou recorrentes, histórico de receitas detalhadas anteriores, planejamento, relatórios e PDF, orçamentos e metas, simulador habitacional, backup e restauração, temas claro/escuro e bloqueio por PIN/biometria conforme plataforma. Consultar os documentos abaixo para regras, restrições e estado de validação.
+Dashboard por ciclo, previsão diária e alertas de insuficiência financeira; registros únicos, recorrentes e parcelados; contas, transferências, categorias e subcategorias; cartões por fatura ou compra; dívidas e propostas de quitação; acompanhamento financeiro em PDF no Android; Minha casa própria; backup e restauração; temas claro/escuro e bloqueio por PIN/biometria conforme plataforma. Módulos antigos ocultados permanecem preservados para compatibilidade, sem novas entradas na navegação.
 
 ## Documentação
 

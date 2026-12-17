@@ -66,9 +66,9 @@ export function transactionDateHeading(value: string) {
   } : { label: isoDateToBr(value), weekday: '' };
 }
 
-export function transactionDisplayStatus(item: Pick<FinancialTransaction, 'type' | 'status' | 'date' | 'transferId'>, today: string) {
+export function transactionDisplayStatus(item: Pick<FinancialTransaction, 'type' | 'status' | 'date' | 'transferId' | 'originalDueDate'>, today: string) {
   if (item.status === 'paid') return { label: item.transferId ? 'Efetivada' : item.type === 'income' ? 'Recebido' : 'Pago', tone: 'income' } as const;
-  if (!item.transferId && item.type === 'expense' && item.date < today) return { label: 'Em atraso', tone: 'expense' } as const;
+  if (!item.transferId && item.type === 'expense' && (item.originalDueDate ?? item.date) < today) return { label: 'Em atraso', tone: 'expense' } as const;
   return { label: 'Pendente', tone: 'warning' } as const;
 }
 

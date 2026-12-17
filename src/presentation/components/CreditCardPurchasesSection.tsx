@@ -10,6 +10,7 @@ import type { CreditCardPurchase } from '../../domain/entities/CreditCardPurchas
 import { calculateCardInvoices, createConsolidatedInvoice, planCreditCardPurchase, type CreditCardPurchaseOperation } from '../../domain/services/creditCardPurchases';
 import { calculateInvoiceBalances } from '../../domain/services/creditCardPayments';
 import { CreditCardAnticipationModal } from './CreditCardAnticipationModal';
+import { InvoicePaymentAccountField } from './InvoicePaymentAccountField';
 import { CreditCardInvoicePayments } from './CreditCardInvoicePayments';
 import { createId } from '../../shared/utils/createId';
 import { formatCurrency } from '../../shared/utils/currency';
@@ -22,6 +23,7 @@ import { FinancialFormSheet } from './FinancialFormSheet';
 import { AppText } from './AppText';
 import { MoneyValue } from './MoneyValue';
 import { DateInput } from './DateInput';
+import { EntryOptions } from './EntryOptions';
 import { FilterChip } from './FilterChip';
 import { FormTextInput } from './FormTextInput';
 import { MoneyInput } from './MoneyInput';
@@ -52,6 +54,7 @@ export function CreditCardPurchasesSection({card, quickEntry, onConsult, initial
   const [month,setMonth] = useState(today.slice(0,7));
   const [editing, setEditing] = useState<CreditCardPurchase | null>(null);
   const [description, setDescription] = useState('');
+  const [estimated, setEstimated] = useState(false);
   const [amount, setAmount] = useState(0);
   const [date, setDate] = useState('');
   const [count, setCount] = useState('1');
@@ -66,7 +69,7 @@ export function CreditCardPurchasesSection({card, quickEntry, onConsult, initial
   const activeCategories = categories.filter(item => item.type !== 'income' && (item.isActive || item.id === editing?.categoryId));
 
   const baseline = useRef<readonly unknown[]>([]);
-  const close = (after?: () => void) => requestDiscard(draftChanged(baseline.current,[month,description,amount,date,count,installmentMode,categoryId]),()=>{setVisible(false);after?.();},busyRef.current);
+  const close = (after?: () => void) => requestDiscard(draftChanged(baseline.current,[month,description,amount,date,count,installmentMode,categoryId,estimated]),()=>{setVisible(false);after?.();},busyRef.current);
   function open(purchase: CreditCardPurchase | null, kind: 'invoice' | 'purchase' = mode) {
     if (!card || busyRef.current) return;
     expected.current = { purchases, cards, categories, payments };
@@ -75,10 +78,11 @@ export function CreditCardPurchasesSection({card, quickEntry, onConsult, initial
     const current = invoiceDatesForMonth(card,today.slice(0,7));
     const openingMonth = purchase?.consolidatedInvoice?.dueDate.slice(0,7) ?? (current.dueDate >= today ? today.slice(0,7) : addMonthsToIso(`${today.slice(0,7)}-01`,1).slice(0,7));
     const openingCategory = purchase?.categoryId ?? resolveChoiceId('', categories.filter(item => item.isActive && item.type !== 'income'));
-    baseline.current=[openingMonth,purchase?.description ?? '',purchase?.amountInCents ?? 0,isoDateToBr(purchase?.purchaseDate ?? todayIsoDate()),String(purchase?.installments ?? 1),(purchase?.installments ?? 1)>1,openingCategory];
+    baseline.current=[openingMonth,purchase?.description ?? '',purchase?.amountInCents ?? 0,isoDateToBr(purchase?.purchaseDate ?? todayIsoDate()),String(purchase?.installments ?? 1),(purchase?.installments ?? 1)>1,openingCategory,!!purchase?.consolidatedInvoice?.estimatedAmount];
     setMonth(openingMonth);
     setDescription(purchase?.description ?? '');
     setAmount(purchase?.amountInCents ?? 0);
+    setEstimated(!!purchase?.consolidatedInvoice?.estimatedAmount);
     setDate(isoDateToBr(purchase?.purchaseDate ?? todayIsoDate()));
     setCount(String(purchase?.installments ?? 1));
     setInstallmentMode((purchase?.installments ?? 1) > 1);
@@ -94,7 +98,7 @@ export function CreditCardPurchasesSection({card, quickEntry, onConsult, initial
     if (!card) return;
     if (formKind === 'invoice') {
       try {
-        const draft = createConsolidatedInvoice(card, month, amount, createId('invoice'), new Date().toISOString(),today,editing ?? undefined);
+        const draft = createConsolidatedInvoice(card, month, amount, createId('invoice'), new Date().toISOString(),today,editing ?? undefined,estimated);
         const candidate = {type:'save',draft} as const;
         planCreditCardPurchase(expected.current.purchases,expected.current.cards,expected.current.categories,candidate);
         void persist(candidate);
@@ -164,11 +168,12 @@ export function CreditCardPurchasesSection({card, quickEntry, onConsult, initial
         <AppCard emphasis style={{ gap: 6 }}>
         <AppText variant="subtitle">Vencimento: {isoDateToBr(invoice.dueDate)} · {invoice.status === 'paid' ? 'Paga' : invoice.status === 'overdue' ? 'Vencida' : invoice.status === 'closed' ? 'Fechada' : 'Aberta'}</AppText>
         <AppText variant="caption" color="muted">Fechamento: {isoDateToBr(invoice.closingDate)}</AppText>
-        <AppText variant="caption" color="muted">Saldo a pagar</AppText>
+        <AppText variant="caption" color="muted">{invoice.estimatedAmount ? 'Saldo a pagar · valor estimado' : 'Saldo a pagar'}</AppText>
         <MoneyValue value={formatCurrency(invoice.outstandingInCents)} variant="hero" color={invoice.outstandingInCents > 0 ? "expense" : "income"}/>
         <AppText variant="caption">Total: {formatCurrency(invoice.totalInCents)} · Pago: {formatCurrency(invoice.paidInCents)}</AppText>
         </AppCard>
-        {consolidated && <><AppText color="muted" variant="caption">Total informado, sem compras individuais.</AppText><AppButton title="Editar fatura" variant="outline" disabled={invoiceLinked} onPress={() => open(consolidated)} fullWidth />
+        <InvoicePaymentAccountField key={JSON.stringify([invoice.cardId,invoice.dueDate])} cardId={invoice.cardId} dueDate={invoice.dueDate} outstanding={invoice.outstandingInCents} />
+        {consolidated && <><AppText color="muted" variant="caption">Total informado, sem compras individuais.</AppText><AppButton title={invoice.estimatedAmount ? "Atualizar valor da fatura" : "Editar fatura"} variant="outline" disabled={invoiceLinked} onPress={() => open(consolidated)} fullWidth />
           {invoiceLinked && <AppText variant="caption" color="muted">Fatura com pagamento registrado. Corrija os pagamentos antes de alterar o total.</AppText>}</>}
         {canConvert && <AppButton title="Converter registro em fatura" variant="secondary" onPress={() => {const source = cardPurchases.find(p => p.id === invoice.items[0]?.purchaseId); if(source) {open(source);setOperation({type:'consolidate',id:source.id});}}} fullWidth/>}
         <CreditCardInvoicePayments key={JSON.stringify([invoice.cardId, invoice.dueDate])} invoice={invoice} />
@@ -219,6 +224,10 @@ export function CreditCardPurchasesSection({card, quickEntry, onConsult, initial
             {existingMonthRecord && !monthLocked && <AppButton title="Editar fatura existente" onPress={()=>close(()=>open(existingMonthRecord))} fullWidth/>}
             <AppButton title="Consultar fatura" variant="secondary" onPress={()=>close(()=>{setHonorInitialDueDate(false);setInvoiceDate(existingMonthInvoice.dueDate);setView('invoices');if (quickEntry) onConsult?.(existingMonthInvoice.dueDate);})} fullWidth/>
           </AppCard> : <><MoneyInput label="Valor total da fatura" valueInCents={amount} onChangeValue={setAmount}/>
+            <EntryOptions label="Valor informado" value={estimated ? 'estimated' : 'confirmed'} onChange={value => setEstimated(value === 'estimated')} options={[
+              { id:'confirmed', label:'Confirmado' }, { id:'estimated', label:'Estimado' },
+            ]} />
+            {estimated && <AppText color="muted" variant="caption">A previsão usa este valor até você confirmar o total real da fatura.</AppText>}
           </>}
           {editing && <AppButton title="Excluir fatura" variant="danger" disabled={busy} onPress={()=>{setOperation({type:'delete',id:editing.id});setError('');}} fullWidth/>}
         </> : <>

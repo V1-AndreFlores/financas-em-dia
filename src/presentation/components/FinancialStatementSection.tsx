@@ -1,12 +1,14 @@
 import { useEffect, useRef, useState } from 'react';
 import { AppState, Platform, View } from 'react-native';
+import Constants from 'expo-constants';
+import type { FollowupDays } from '../../domain/services/financialFollowup';
 import { store, type RootState } from '../../application/store';
 import { useAppSelector } from '../../application/store/hooks';
 import { buildFinancialStatement, type FinancialStatement, type StatementSection } from '../../domain/services/financialStatement';
-import { formatStatementCell, selectStatementTables, STATEMENT_SECTIONS, type StatementDetail } from '../../domain/services/statementExport';
+import { formatStatementCell, selectStatementTables, STATEMENT_SECTIONS, STATEMENT_DETAIL_LABELS, type StatementDetail } from '../../domain/services/statementExport';
 import { renderStatementPdf } from '../../infrastructure/reports/statementPdf';
 import { shareStatementFile } from '../../infrastructure/reports/statementFiles';
-import { brDateToIso, isoDateToBr, todayIsoDate } from '../../shared/utils/date';
+import { addDaysToIso, brDateToIso, isoDateToBr, todayIsoDate } from '../../shared/utils/date';
 import { AppButton } from './AppButton';
 import { AppCard } from './AppCard';
 import { FinancialFormSheet } from './FinancialFormSheet';
@@ -40,6 +42,7 @@ function AndroidStatementSection({ period }: { period: { start: string; end: str
   const [start, setStart] = useState('');
   const [end, setEnd] = useState('');
   const [detail, setDetail] = useState<StatementDetail>('summary');
+  const [followupDays, setFollowupDays] = useState<FollowupDays>(30);
   const [sections, setSections] = useState<StatementSection[]>(['summary']);
   const [preview, setPreview] = useState<Preview | null>(null);
   const [message, setMessage] = useState('');
@@ -58,7 +61,8 @@ function AndroidStatementSection({ period }: { period: { start: string; end: str
       if (!from || !to || from > to) throw new Error('Informe o período corretamente.');
       const source = store.getState();
       if (!source.app.isHydrated || AppState.currentState !== 'active') throw new Error('Exportação indisponível.');
-      const statement = buildFinancialStatement(dataFrom(source), { start: from, end: to, asOf: todayIsoDate(), financialMonthStartDay: source.settings.financialMonthStartDay, projectionCycles: 12 });
+      const statement = buildFinancialStatement(dataFrom(source), { start: from, end: to, asOf: todayIsoDate(), financialMonthStartDay: source.settings.financialMonthStartDay, projectionCycles: 12, publicOnly:true,
+        ...(detail === 'followup' ? {followup:{days:followupDays,generatedAt:new Date().toISOString(),appVersion:Constants.expoConfig?.version ?? 'Indisponivel'}} : {}) });
       selectStatementTables(statement, sections, detail);
       setPreview({ statement, sections: [...sections], detail, source });
     } catch (error) { setMessage(error instanceof Error ? error.message : 'Não foi possível preparar o extrato.'); }
@@ -80,7 +84,7 @@ function AndroidStatementSection({ period }: { period: { start: string; end: str
   const tables = preview ? selectStatementTables(preview.statement, preview.sections, preview.detail) : [];
   return <View style={{ marginBottom: 16 }}>
     <AppButton title="Extrato financeiro em PDF" leadingIcon="document-text-outline" fullWidth disabled={!hydrated || busy} onPress={() => {
-      setStart(isoDateToBr(period.start)); setEnd(isoDateToBr(period.end)); choosePreset('summary'); setPreview(null); setMessage(''); setVisible(true);
+      setStart(isoDateToBr(period.start)); setEnd(isoDateToBr(period.end)); choosePreset('summary'); setFollowupDays(30); setPreview(null); setMessage(''); setVisible(true);
     }} />
     <FinancialFormSheet visible={visible} title={preview ? 'Revisar extrato' : 'Extrato financeiro em PDF'} onClose={close} busy={busy} onRequestClose={close} bodyKey={preview ? 'preview' : 'selection'} footer={!preview && <AppButton title="Revisar extrato" fullWidth disabled={!sections.length || busy} onPress={review} />}>
         {!preview ? <>
@@ -90,23 +94,32 @@ function AndroidStatementSection({ period }: { period: { start: string; end: str
           <AppText variant="subtitle">O que deseja exportar?</AppText>
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
             <FilterChip label="Resumo financeiro" selected={detail === 'summary'} onPress={() => choosePreset('summary')} />
+            <FilterChip label="Acompanhamento financeiro" selected={detail === 'followup'} onPress={() => choosePreset('followup')} />
             <FilterChip label="Extrato detalhado" selected={detail === 'full'} onPress={() => choosePreset('full')} />
           </View>
-          <AppText variant="caption" color="muted">Resumo: totais consolidados. Extrato detalhado: inclui os lançamentos do período e as pendências fora dele. Outras seções só entram se você as selecionar.</AppText>
+          {detail === 'followup' ? <>
+            <AppText variant="caption" color="muted">Inclui as cinco seções, previsão diária, riscos e propostas de quitação. Para compartilhar apenas algumas informações, escolha outro formato.</AppText>
+            <AppText variant="subtitle">Previsão para os próximos</AppText>
+            <View style={{flexDirection:'row',flexWrap:'wrap',gap:8}}>
+              {([30,60,90] as const).map(days=><FilterChip key={days} label={`${days} dias`} selected={followupDays===days} onPress={()=>setFollowupDays(days)}/>)}
+            </View>
+            <AppText variant="caption" color="muted">De {isoDateToBr(todayIsoDate())} a {isoDateToBr(addDaysToIso(todayIsoDate(),followupDays))}, independentemente do período do extrato.</AppText>
+          </> : <AppText variant="caption" color="muted">Resumo: totais consolidados. Extrato detalhado: inclui os lançamentos do período e as pendências fora dele. Outras seções só entram se você as selecionar.</AppText>}
           <AppText variant="subtitle">Informações selecionadas</AppText>
           <AppText variant="caption">{STATEMENT_SECTIONS.filter(s => sections.includes(s.id)).map(s => s.label).join(' · ') || 'Nenhuma seção selecionada'}</AppText>
           <AppText variant="caption" color="muted">O resumo inclui receitas, despesas, saldos e compromissos cadastrados, mesmo sem selecionar seus detalhes.</AppText>
-          <DetailDisclosure title="Personalizar seções do PDF">
+          {detail !== 'followup' && <DetailDisclosure title="Personalizar seções do PDF">
           {STATEMENT_SECTIONS.map(s => <FilterChip key={s.id} label={s.label} selected={sections.includes(s.id)} onPress={() => setSections(old => old.includes(s.id) ? old.filter(k => k !== s.id) : [...old, s.id])} />)}
-          </DetailDisclosure>
+          </DetailDisclosure>}
         </> : <>
           <AppText variant="caption" color="muted">Revisão antes de compartilhar</AppText>
-          <AppText>{isoDateToBr(preview.statement.options.start)} a {isoDateToBr(preview.statement.options.end)} · {preview.detail === 'full' ? 'Detalhado' : 'Resumo'}</AppText>
+          <AppText>{isoDateToBr(preview.statement.options.start)} a {isoDateToBr(preview.statement.options.end)} · {STATEMENT_DETAIL_LABELS[preview.detail]}</AppText>
+          {preview.statement.options.followup && <AppText variant="caption" color="muted">Previsão: {isoDateToBr(preview.statement.options.asOf)} a {isoDateToBr(addDaysToIso(preview.statement.options.asOf,preview.statement.options.followup.days))}.</AppText>}
           <AppText variant="caption" color="muted">Posição: {isoDateToBr(preview.statement.options.asOf)}. A prévia exibe as tabelas selecionadas, contagens e indicadores do resumo, não cada lançamento individual.</AppText>
           {tables.map(t => <AppCard key={t.id} style={{ gap: 6 }}>
             <AppText variant="subtitle">{t.title}</AppText>
             <AppText variant="caption" color="muted">{t.scope} · {t.rows.length} registro(s)</AppText>
-            {t.section === 'summary' && t.rows.map((row, i) => <AppText key={i} variant="caption">{row.map((cell, j) => formatStatementCell(cell, t.columns[j]!)).join(': ')}</AppText>)}
+            {t.section === 'summary' && t.columns.length === 2 && t.rows.map((row, i) => <AppText key={i} variant="caption">{row.map((cell, j) => formatStatementCell(cell, t.columns[j]!)).join(': ')}</AppText>)}
           </AppCard>)}
           <AppCard style={{ gap: 6 }}><AppText variant="subtitle" color="expense">Atenção à privacidade</AppText><AppText color="expense">O PDF não é criptografado nem anonimizado. Nomes e descrições podem conter dados pessoais. Confira as informações cadastradas antes de exportar. O destinatário poderá manter uma cópia fora do aplicativo.</AppText></AppCard>
           <AppButton title="Gerar e compartilhar PDF" fullWidth isLoading={busy} onPress={() => { void share(); }} />

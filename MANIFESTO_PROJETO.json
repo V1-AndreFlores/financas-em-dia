@@ -1,9 +1,9 @@
 {
   "project": "Finanças em Dia",
   "baselineVersion": "1.1.6",
-  "generatedAt": "2026-12-16T11:51:56.320Z",
+  "generatedAt": "2026-12-17T11:06:08.999Z",
   "algorithm": "SHA-256",
-  "fileCount": 278,
+  "fileCount": 294,
   "files": [
     {
       "path": ".gitignore",
@@ -17,13 +17,13 @@
     },
     {
       "path": "app.json",
-      "size": 2039,
-      "sha256": "080adfe58a2a9b06d7b3936ee51d9840af17b8a64ca0f165eefb3b43bef17fc5"
+      "size": 2068,
+      "sha256": "359a6f1b05bbc32fba70d78b309eca78793e3baeb86b71205b4416aee3ca073a"
     },
     {
       "path": "App.tsx",
-      "size": 7782,
-      "sha256": "f40e47ec384fa59425c5661e608d1ad06ff6d094d8820526892fa7c788d1a1f3"
+      "size": 6833,
+      "sha256": "ba531eaea362be5cc727f0d34a0187bb61def3b1d4c8726eb5a0c1628e02efb1"
     },
     {
       "path": "assets/android-icon-background.png",
@@ -67,8 +67,8 @@
     },
     {
       "path": "docs/EVOLUCAO_FUNCIONAL.md",
-      "size": 106374,
-      "sha256": "646d803bc95e292842523c667a02a0ab02798ca17b359762f76dae09f21d63cb"
+      "size": 114457,
+      "sha256": "ce34ac1e1e7f73d211064d3bd43438091c0699af7bfb47b82321b490b70473ba"
     },
     {
       "path": "docs/REFERENCIA_PROJETO.md",
@@ -82,8 +82,8 @@
     },
     {
       "path": "docs/VALIDACAO.md",
-      "size": 43758,
-      "sha256": "64b2cb961738adbf48a91e71ef8022ab244ae7ee1609318c39370921389ebe13"
+      "size": 52793,
+      "sha256": "bd81ac55a1282682ce7efdb9e5891302f685b4194c64c48467a29018333af285"
     },
     {
       "path": "eas.json",
@@ -112,8 +112,13 @@
     },
     {
       "path": "README.md",
-      "size": 2583,
-      "sha256": "25b5b12b18331a9df53556301048c966678db6a2431bb9f76555229fa232923e"
+      "size": 2465,
+      "sha256": "316b603033e21f80829516cc8b35435a4d4dacda5158bd1633759c59f93d7db4"
+    },
+    {
+      "path": "scripts/benchmark-financial-reports.cjs",
+      "size": 4016,
+      "sha256": "885df654caa7a1c218dfca34ce4d8ff7abbb44f5242f0fdd756088a5437b6c5d"
     },
     {
       "path": "scripts/generate-project-manifest.mjs",
@@ -132,8 +137,8 @@
     },
     {
       "path": "src/application/store/index.ts",
-      "size": 43260,
-      "sha256": "53da68d5356131b9be89def57a1b112c1833553979973dbeaa37517831dad3cf"
+      "size": 46235,
+      "sha256": "09757f0f9cf9e5b0779b85eac8d2d76d31956b52ac58a38fac7d4a084c7c0103"
     },
     {
       "path": "src/domain/entities/Account.ts",
@@ -157,8 +162,8 @@
     },
     {
       "path": "src/domain/entities/CreditCard.ts",
-      "size": 607,
-      "sha256": "906c8424841d4ad98c606a499fa6fea6de968b377b98ecfc878ebb7dfb6cd06c"
+      "size": 781,
+      "sha256": "ebe03a0bf0e00d19bf5a8e037dee906575d9559c180082cc74b0396ff8d423b7"
     },
     {
       "path": "src/domain/entities/CreditCardPayment.ts",
@@ -167,8 +172,8 @@
     },
     {
       "path": "src/domain/entities/CreditCardPurchase.ts",
-      "size": 781,
-      "sha256": "d035b59a794378b60a04268c316c61b31500896579369066e34d9b63a56f213a"
+      "size": 805,
+      "sha256": "07c8304864d9d60f44a4177ea45e8eb9c723b419dd4ec6e78fbe5e78e55a6b2d"
     },
     {
       "path": "src/domain/entities/Debt.ts",
@@ -192,8 +197,8 @@
     },
     {
       "path": "src/domain/entities/Transaction.ts",
-      "size": 1478,
-      "sha256": "92cd67f5cb5de474c5bc5ac81335cddae4803ee629928423f7a80b319438bf47"
+      "size": 1676,
+      "sha256": "8d378ad71b04a3460a8c7ea55495f735ffc6fd3ec6e17d2e5fd6d99258326424"
     },
     {
       "path": "src/domain/repositories/IAppDataRepository.ts",
@@ -237,23 +242,28 @@
     },
     {
       "path": "src/domain/services/creditCardManagement.ts",
-      "size": 5311,
-      "sha256": "fe3e7c86df289352e33f437daf169c158a57c27ee4560268a442472648e113d3"
+      "size": 6542,
+      "sha256": "5a3404b9b16738f1c24211608b056ff09a2a55c5026e2bc530d45bac08d2c7fb"
     },
     {
       "path": "src/domain/services/creditCardPayments.ts",
-      "size": 6145,
-      "sha256": "71e27a0a9f2c2dbe7272efe4a392b307301382af15a5907c77896c32c38dbe0e"
+      "size": 6293,
+      "sha256": "6da2af00dff4581656eb25a6662a23d9a09aef76ac21e6aba886b45cee81c24b"
     },
     {
       "path": "src/domain/services/creditCardPurchases.ts",
-      "size": 18370,
-      "sha256": "14599bf043119c952246fc480fe3cb08b70796d8879d772a7e0fd813429e03d5"
+      "size": 18784,
+      "sha256": "66d69729b02dd1d9dc4aff782dd1c4da5c7b088e98f325644dd5e22b4d26bcef"
+    },
+    {
+      "path": "src/domain/services/dailyFinancialProjection.ts",
+      "size": 8186,
+      "sha256": "e01bffa19449d4542f34a2befc8514987f0ac323df49252ad2581de434be69a5"
     },
     {
       "path": "src/domain/services/dataMaintenance.ts",
-      "size": 1176,
-      "sha256": "396535558c7ae019fe2fb21063913be56ae65ac3d04b89f704c1f7e94fa47abc"
+      "size": 1309,
+      "sha256": "d8eea2b7699571cd7fd9cad5345fab817c0493264659e3e8863fac067dcbdac8"
     },
     {
       "path": "src/domain/services/debtAdvances.ts",
@@ -282,8 +292,8 @@
     },
     {
       "path": "src/domain/services/financialAnalytics.ts",
-      "size": 9292,
-      "sha256": "4b36bcffbce1014af82ea9b75a73ed890fb8045178f8c81868738b092457399d"
+      "size": 9320,
+      "sha256": "82c1cb5e853c289aae50e87cc390ab49279832e5c9a6b8ab0026d71e4061ed64"
     },
     {
       "path": "src/domain/services/financialBalance.ts",
@@ -292,23 +302,38 @@
     },
     {
       "path": "src/domain/services/financialConsolidation.ts",
-      "size": 3592,
-      "sha256": "bfa5b0a96b4e827536426c6c1dd6eda9f602ff2efffbba78dace0ba168076270"
+      "size": 5276,
+      "sha256": "e369f334adb16517f34bc0160fd9c60c97ffa0852b3c2d6acda0eeb25c7c8583"
     },
     {
       "path": "src/domain/services/financialDashboard.ts",
-      "size": 6115,
-      "sha256": "be1e3701ad641a775a0e95c45044a6e5405c005cd4336c62fc572e3df7c75468"
+      "size": 6770,
+      "sha256": "88d93762e404052cbcb09af64c9e087cb808b7c7e9280b5ea09c58fac9356225"
+    },
+    {
+      "path": "src/domain/services/financialDataQuality.ts",
+      "size": 2734,
+      "sha256": "7521940633525fbfa5dee1f76b67b9cdc9dda5b6ec5852ab3952ad0c10e811e4"
+    },
+    {
+      "path": "src/domain/services/financialFollowup.ts",
+      "size": 16139,
+      "sha256": "7fbb9425f46c3f44d25a1e02944058942a577214e872ba03f5477157e4e207d2"
     },
     {
       "path": "src/domain/services/financialPlanning.ts",
-      "size": 8523,
-      "sha256": "2bb36400bb25d13f4d157349b7d1066972bc51bdefc11fa0b3df304eb947e143"
+      "size": 7987,
+      "sha256": "f503815fa7bda03e6c92373c75981404802582365eff24121e687356cb484dd7"
+    },
+    {
+      "path": "src/domain/services/financialRiskAlert.ts",
+      "size": 4190,
+      "sha256": "c8294d0a408d39481bd18d24a00e335a51481cb738d1855500e2f06c165b8d12"
     },
     {
       "path": "src/domain/services/financialStatement.ts",
-      "size": 28050,
-      "sha256": "a3de246824386d47fbf74ec3e4ee3f2eb3823a762df9152c49d28a07c2ba7ad6"
+      "size": 34040,
+      "sha256": "4392595284ef6374c9488a1f766e082220bd062832b45aca9280bd8a78635ec8"
     },
     {
       "path": "src/domain/services/goalManagement.ts",
@@ -322,8 +347,8 @@
     },
     {
       "path": "src/domain/services/housingHealth.ts",
-      "size": 4962,
-      "sha256": "529e69e647976e3582305641329889dee596bfe8be29f799dc3dd5ed4dfd686a"
+      "size": 4733,
+      "sha256": "018cdd36ecb2ff9a313e502deacb66b70325903449a11d78f5c7fe46ed4bd84c"
     },
     {
       "path": "src/domain/services/housingProjection.ts",
@@ -346,6 +371,11 @@
       "sha256": "a547cc2ab2817051e44d180c1e15910b2f6f9c6fd94b64f8f461113a47b4ee27"
     },
     {
+      "path": "src/domain/services/invoicePaymentPlanning.ts",
+      "size": 4673,
+      "sha256": "af5cfdfbfd0dbffa307f8e0cf21708f9793a59bdb0399666c2db873dedf8e2ac"
+    },
+    {
       "path": "src/domain/services/mcmvMortgage.ts",
       "size": 13965,
       "sha256": "bd2baf0c3fb6a0aecd59214fe4458ad85ab83883dd50f094049eef6a643fe5d1"
@@ -362,8 +392,8 @@
     },
     {
       "path": "src/domain/services/statementExport.ts",
-      "size": 1946,
-      "sha256": "fb5f78b4e0cd9a07e2e43553b8aee574aee35a43d501c659c335e31f921feb73"
+      "size": 2910,
+      "sha256": "8291c787f8f11a63c9b94c02abc0939d7649c40b76970dc53d2cd634ea0b487b"
     },
     {
       "path": "src/domain/services/subcategoryCatalog.ts",
@@ -372,8 +402,8 @@
     },
     {
       "path": "src/domain/services/transactionBatch.ts",
-      "size": 6720,
-      "sha256": "98413f1ccb1de63645fe252ba9ac2942760f825a600223ab40469f388c36894c"
+      "size": 7489,
+      "sha256": "964ff56a90b05b5ca30e6d5298d02bff766a99029a4bf4015940c2195593e154"
     },
     {
       "path": "src/domain/services/transactionDeletion.ts",
@@ -382,8 +412,13 @@
     },
     {
       "path": "src/domain/services/transactionEditing.ts",
-      "size": 5812,
-      "sha256": "cb40df9b3807cd1032197891ca5e3b101b655935ac792524d4ef2a330ce1ee66"
+      "size": 6666,
+      "sha256": "e2e85ac9c8068ebab170948838421a3134e9ba3ca66af92fe6975110cc6f4eba"
+    },
+    {
+      "path": "src/domain/services/transactionTiming.ts",
+      "size": 3321,
+      "sha256": "b1665e7086d99f9bbef4287c788cc6bc87300557bea87574a7e47be825944ae4"
     },
     {
       "path": "src/domain/services/transferManagement.ts",
@@ -452,8 +487,8 @@
     },
     {
       "path": "src/features/transactions/transactionsSlice.ts",
-      "size": 3622,
-      "sha256": "154535f30a0181596e4037c2472f89de91544e807d555169772495963801700b"
+      "size": 3686,
+      "sha256": "b56be16ad96e990dcad49fa9c6d9894fdcf5160c840f11dd6766a69ebb411ba1"
     },
     {
       "path": "src/infrastructure/backup/androidBackupFiles.native.ts",
@@ -532,13 +567,13 @@
     },
     {
       "path": "src/infrastructure/persistence/AsyncStorageAppDataRepository.ts",
-      "size": 1775,
-      "sha256": "a7c54eede8c15bac1d19fdf5236ce6de7c389cc4b8b1ced3fc643bae42710ffe"
+      "size": 1856,
+      "sha256": "6fbcce72e37d3ee911216950699480e99e0f7b69db6995cad93fd3a5c13a9e12"
     },
     {
       "path": "src/infrastructure/persistence/SQLiteAppDataRepository.ts",
-      "size": 3422,
-      "sha256": "4085ae3b054ac5671eddece0db02a37707c7c3cd69c78cf1f5439e213bb08bfe"
+      "size": 3495,
+      "sha256": "ec7cd8cf274cf0d09f53badd7c8b1d0b8f9ca1b8a4ba3d144eb53a33a9838126"
     },
     {
       "path": "src/infrastructure/reports/housingPdf.ts",
@@ -557,8 +592,8 @@
     },
     {
       "path": "src/infrastructure/reports/statementPdf.ts",
-      "size": 11112,
-      "sha256": "46665d1ecdd240bcd9f5cf50d055da886eb9c827fe18a1fd1fe76df33f472f01"
+      "size": 14397,
+      "sha256": "d3a73e08eef0b0cfcfa76ac4ff91be5fb52d37cfbefcee131e7a3178e6b398ef"
     },
     {
       "path": "src/infrastructure/security/securityService.native.ts",
@@ -577,13 +612,18 @@
     },
     {
       "path": "src/infrastructure/seed/normalizeAppSnapshot.ts",
-      "size": 14748,
-      "sha256": "d5acfc6b0833c52f084955e29f161aa62e82ff57851b497019048be067a9d251"
+      "size": 15227,
+      "sha256": "fa95416298efe7a8cc68c19e55077c9f8f1a3f524eb1b442805fbe5c7938096d"
+    },
+    {
+      "path": "src/infrastructure/seed/preparePersistedSnapshot.ts",
+      "size": 4954,
+      "sha256": "a3fce2c1805c3ab6569d09427a4dbf634c7cf0e78ee6e902973dc36309090b09"
     },
     {
       "path": "src/infrastructure/seed/validateRecoveryBackup.ts",
-      "size": 2590,
-      "sha256": "c9331ccf96a196851b097da24cf3489b3dff365692cac0651ce50689eaf06956"
+      "size": 2995,
+      "sha256": "3a62e08f16566cc75741d35ba36f0d146ea871326409ad4d330806d22e0cc0f5"
     },
     {
       "path": "src/presentation/components/AccountFormModal.tsx",
@@ -597,8 +637,8 @@
     },
     {
       "path": "src/presentation/components/AccountsSection.tsx",
-      "size": 16036,
-      "sha256": "935ee3c254ae80802a7a1cd39b1036ffdba029e44f3accf28a139732de1af6a1"
+      "size": 16125,
+      "sha256": "362b168a1593313aef4f4637f8554d673ceca61150aed001ef1f3bd6cc7dbc61"
     },
     {
       "path": "src/presentation/components/AddEntryMenu.tsx",
@@ -632,8 +672,8 @@
     },
     {
       "path": "src/presentation/components/AppModal.tsx",
-      "size": 5952,
-      "sha256": "ac56f3236ad68918d6552a4dc301980e088d0cb5bb341371f394bf1e02c70bdc"
+      "size": 5997,
+      "sha256": "60e12710b596efafbc4606298ed115cb9355e6ef1c79e914fa3c266a25ba46ab"
     },
     {
       "path": "src/presentation/components/AppScreen.tsx",
@@ -697,13 +737,13 @@
     },
     {
       "path": "src/presentation/components/CreditCardInvoicePayments.tsx",
-      "size": 7628,
-      "sha256": "477518d38137e3c0ab32673788a56ab1dad9e7fa6a53f19c2f3d68e993de686a"
+      "size": 7922,
+      "sha256": "f395794c71323ab824a60c2e621af9368a2594572f93883482cc7faef7b36b54"
     },
     {
       "path": "src/presentation/components/CreditCardPurchasesSection.tsx",
-      "size": 21687,
-      "sha256": "3fb7cdd502b3e24818a1c963f4ec5759fa6131732a60616fba967641e8cc6464"
+      "size": 22740,
+      "sha256": "44acf6dc5ea9069f17467ae2588a84f98e0bc4d83c0ad6405056b006290191c5"
     },
     {
       "path": "src/presentation/components/CreditCardsSection.tsx",
@@ -767,8 +807,8 @@
     },
     {
       "path": "src/presentation/components/FilterChip.tsx",
-      "size": 1769,
-      "sha256": "2e9eb6d73aadb144046ff106c522315293c0f7a9be240a02d3e7c272a4d3c719"
+      "size": 1837,
+      "sha256": "dd52c7db4eb414f7813604210fb342bb7e2c47120e8509d0076aa5c9fe137aa7"
     },
     {
       "path": "src/presentation/components/FinancialAnalyticsSection.tsx",
@@ -801,9 +841,14 @@
       "sha256": "193b7aa44b15aefb1493755c375cf2c4a8a7032e252bf4bfc0808151c2f3f69c"
     },
     {
+      "path": "src/presentation/components/FinancialRiskCard.tsx",
+      "size": 6068,
+      "sha256": "38fb592cf9bbf70429c579fd11a76c5f9b32807a5a8865f9598ea5b6d30c2ec2"
+    },
+    {
       "path": "src/presentation/components/FinancialStatementSection.tsx",
-      "size": 10239,
-      "sha256": "ed503b24232a0a681b99f52991d44a531d865056a4dc0cea3106d7edcc6d4b2f"
+      "size": 11913,
+      "sha256": "aeac0dc4be2799cbf7bb37b3ff200faf1b4690d337bbd20a753ad9f8e95f02f0"
     },
     {
       "path": "src/presentation/components/FormTextInput.tsx",
@@ -817,8 +862,8 @@
     },
     {
       "path": "src/presentation/components/HomeOverview.tsx",
-      "size": 6459,
-      "sha256": "6f15de437e738dd05c906d54e3bed8d31e1b4177dbf9d56f8adcd54306954e26"
+      "size": 6565,
+      "sha256": "8b46e232fd4e78f0be1f65006f9b4314db6dc61ccdb4716f11cf384873aa9175"
     },
     {
       "path": "src/presentation/components/HousingCapacitySection.tsx",
@@ -849,6 +894,11 @@
       "path": "src/presentation/components/IncomeSection.tsx",
       "size": 24498,
       "sha256": "22fb75b49758f3a26227ca610a3414cf9e83a13729f1c88ccb2980ace2302136"
+    },
+    {
+      "path": "src/presentation/components/InvoicePaymentAccountField.tsx",
+      "size": 5126,
+      "sha256": "8756491cc7c06d8c07f048d4380608ec5dab844d0b4301b2e073ca68f591f93c"
     },
     {
       "path": "src/presentation/components/KeyboardAwareScrollView.tsx",
@@ -882,13 +932,13 @@
     },
     {
       "path": "src/presentation/components/PortableBackupSection.native.tsx",
-      "size": 10425,
-      "sha256": "59cf35af56782cdaa18b59d4a7c78dfed1070470f17183a9af7e77c8bf8aa40e"
+      "size": 10834,
+      "sha256": "ab3e2ff80b4edb5a840f01cd5bb5f12983de32243603bba58956473289a5ecff"
     },
     {
       "path": "src/presentation/components/PortableBackupSection.web.tsx",
-      "size": 7979,
-      "sha256": "4e6caad48904d26763b2da777f0e46f6a6e188ad526e2ee481d5a4be685cb036"
+      "size": 8389,
+      "sha256": "27e88a6abbb6f6bf210b552b945d5e54a48137a7c2b09b80b4c9d991176d51ae"
     },
     {
       "path": "src/presentation/components/ReportCharts.tsx",
@@ -932,8 +982,8 @@
     },
     {
       "path": "src/presentation/components/TransactionFormModal.tsx",
-      "size": 7626,
-      "sha256": "dbd0f0d8d7ac3ec33099aab9ed14d553fe684a1960af12a8360e74b472ff8cb5"
+      "size": 8592,
+      "sha256": "d8e37c5d3817b1e129fb77e71b7bf2264f0378cf4741a47ff6ab3aef1202eb8e"
     },
     {
       "path": "src/presentation/components/TransactionQuickFilters.tsx",
@@ -942,8 +992,13 @@
     },
     {
       "path": "src/presentation/components/TransactionRow.tsx",
-      "size": 8874,
-      "sha256": "5dca80844fadd6b4a90ba52dedb1153fb3edd1edf2a28d2aa68bc33b61ae31f3"
+      "size": 9704,
+      "sha256": "c3ee56fcc6302cd560182d2f26ea39e7fe4ef4bceb102eeef8d49c695879662e"
+    },
+    {
+      "path": "src/presentation/components/TransactionTimingSheet.tsx",
+      "size": 3674,
+      "sha256": "434b4c9e74fdc6fd0624fcf837ce6860f4952796f45fa863d6ed6018395feca5"
     },
     {
       "path": "src/presentation/components/TransferFormModal.tsx",
@@ -1017,8 +1072,8 @@
     },
     {
       "path": "src/presentation/models/reportPresentation.ts",
-      "size": 6108,
-      "sha256": "6446b099de7b0c01061f125ee3e5b9dc88941a4ed6212be2bdab1ed5999faa1a"
+      "size": 6186,
+      "sha256": "50c5c609d124af2467366712e0b6fec84849c8439e5a522131d3764da7ef262f"
     },
     {
       "path": "src/presentation/models/salaryPresentation.ts",
@@ -1027,18 +1082,18 @@
     },
     {
       "path": "src/presentation/models/transactionList.ts",
-      "size": 6745,
-      "sha256": "bf11282bc412c4bbf685e7e0186cf21bf41afd796974b7bfc0da77593f00f1e2"
+      "size": 6791,
+      "sha256": "2592bb681168cc301cb5c0a4fbdd0eba43446cd6cd5fa8cee47dd367b2030cef"
     },
     {
       "path": "src/presentation/screens/AddTransactionScreen.tsx",
-      "size": 25230,
-      "sha256": "a88aa1094f1c6b07797fe8bed79069db6175e76a2a3edee5bbb116096f319630"
+      "size": 25810,
+      "sha256": "5453614b5da0b054e3432b6ad308527ec98b36d8864e27ba394d20120cf2f299"
     },
     {
       "path": "src/presentation/screens/AppLockScreen.tsx",
-      "size": 4050,
-      "sha256": "96b5b43c3aae3d59b655dc26e74c0e0cf786e9f549fb69366a86e22b6a052f1b"
+      "size": 4694,
+      "sha256": "121ccac10315e79b7549fe6e0ead6a5df19469c913147fe5bab4d9e10aad8d17"
     },
     {
       "path": "src/presentation/screens/AppSplashScreen.tsx",
@@ -1047,8 +1102,8 @@
     },
     {
       "path": "src/presentation/screens/HomeScreen.tsx",
-      "size": 8966,
-      "sha256": "05566765ffeef9589660ea12c5ae68f7ef61391885d2d4e6623394c81b5e44ed"
+      "size": 9556,
+      "sha256": "fd3cb05a035531261a9c916c85a76a0b5508c7607f072179ff744021b8a89224"
     },
     {
       "path": "src/presentation/screens/ReportsScreen.tsx",
@@ -1062,8 +1117,8 @@
     },
     {
       "path": "src/presentation/screens/TransactionsScreen.tsx",
-      "size": 36350,
-      "sha256": "c37cc7a2368be4ec1c146714f37bda5f8a2195ee215b41e8c26e8572ac03ee3b"
+      "size": 37958,
+      "sha256": "9b94d75ca4d52fd08a6c148a8237ec273e3a7209b86f946138a96d34fd78720e"
     },
     {
       "path": "src/presentation/theme/AppThemeProvider.tsx",
@@ -1107,8 +1162,8 @@
     },
     {
       "path": "src/shared/utils/transactionSeries.ts",
-      "size": 9670,
-      "sha256": "9cf05466b17ef069f4ad78dc6d99066e0f8b1fcedfa24a0a9dc9c6befca19e0e"
+      "size": 12190,
+      "sha256": "3c2319ca628767a711da8a3230cbcd96acac984bca4d15dc6a279a94199121f2"
     },
     {
       "path": "tests/account-balances.test.cjs",
@@ -1196,14 +1251,29 @@
       "sha256": "4002a2ee1ee19483196e2ff55c28e08eb1decc3a5a787ad382954b01b518d32b"
     },
     {
+      "path": "tests/financial-daily-projection.test.cjs",
+      "size": 16198,
+      "sha256": "b7ea282b0fccf65fefef9a7f9abb993f1753093f85af020035af440a1031c69d"
+    },
+    {
       "path": "tests/financial-dashboard.test.cjs",
       "size": 8289,
       "sha256": "a8ad24a1e65fb837de65f61db1fc84a7e0622f275a9616265e65f492071d3e2c"
     },
     {
+      "path": "tests/financial-followup.test.cjs",
+      "size": 10176,
+      "sha256": "5547a05fa34f0cbafa91967b877ad84e3ecbfb64047ed632848790982cbc0148"
+    },
+    {
       "path": "tests/financial-planning.test.cjs",
       "size": 9947,
       "sha256": "38b1332c8565f8151d129301bbe7c23bd2b011368907c0a1d0f2a70dee9353cf"
+    },
+    {
+      "path": "tests/financial-risk-alert.test.cjs",
+      "size": 13499,
+      "sha256": "fa394dfef94d0f3c44bc18053baa78d29337142aa7ebb4aea1920de7e6eb4af2"
     },
     {
       "path": "tests/financial-statement.test.cjs",
@@ -1227,8 +1297,8 @@
     },
     {
       "path": "tests/integrated-financial-modules.test.cjs",
-      "size": 7085,
-      "sha256": "80f6473dab263f8ca060a7a236c8c46618f9d5e1200de088eb98a15dfba0aa50"
+      "size": 7420,
+      "sha256": "83fc0cd19418b4d705e4904d9b8aa7b4d1ca4610900b472d4a4129bd5ea4ce2b"
     },
     {
       "path": "tests/mcmv-housing-capacity.test.cjs",
@@ -1276,6 +1346,11 @@
       "sha256": "89f1bfe5faa58f7f0b27995965334b57b3289773d6858d047145f5a22f207185"
     },
     {
+      "path": "tests/release-readiness.test.cjs",
+      "size": 11364,
+      "sha256": "beedd6b1fc903981934651e25df069c0e884e54ee46f1a9f108bb6ba7d76a3e3"
+    },
+    {
       "path": "tests/salary-schedule.test.cjs",
       "size": 12011,
       "sha256": "50ba5c892b89cae467e1f3f69a71d123e7451b303ffa530bf8267d5c506e7fd6"
@@ -1304,6 +1379,11 @@
       "path": "tests/transaction-editing.test.cjs",
       "size": 10268,
       "sha256": "5423b87f7a4f62fbfc87d0102073bd124d3139f79273947343fdd51b697f3af0"
+    },
+    {
+      "path": "tests/transaction-timing.test.cjs",
+      "size": 12188,
+      "sha256": "8af6a0b44eb21a1ed30071fc1450b402a8de5c3c9deb5bf685f2ff97e3ffafa8"
     },
     {
       "path": "tests/transfer-management.test.cjs",

@@ -52,6 +52,7 @@ export function AppLockScreen({ mode, onUnlocked }: AppLockScreenProps) {
   }, [mode]);
 
   const verifyPin = async () => {
+    if (isProcessing) return;
     if (!/^\d{4,6}$/.test(pin)) {
       setMessage('O PIN deve possuir entre 4 e 6 números.');
       return;
@@ -60,6 +61,11 @@ export function AppLockScreen({ mode, onUnlocked }: AppLockScreenProps) {
     setIsProcessing(true);
 
     try {
+      if (!(await securityService.hasPin())) {
+        setPin('');
+        setMessage('A credencial do PIN não está disponível neste dispositivo. O bloqueio foi mantido. Não limpe os dados; utilize um backup externo validado para recuperação, se necessário.');
+        return;
+      }
       if (await securityService.verifyPin(pin)) {
         setPin('');
         onUnlocked();
@@ -68,6 +74,9 @@ export function AppLockScreen({ mode, onUnlocked }: AppLockScreenProps) {
 
       setPin('');
       setMessage('PIN incorreto. Verifique e tente novamente.');
+    } catch {
+      setPin('');
+      setMessage('Não foi possível acessar a proteção do dispositivo. Tente novamente.');
     } finally {
       setIsProcessing(false);
     }
@@ -97,7 +106,7 @@ export function AppLockScreen({ mode, onUnlocked }: AppLockScreenProps) {
         <AppText variant="title" style={styles.title}>
           Finanças em Dia
         </AppText>
-        <AppText color="muted" style={styles.message}>
+        <AppText accessibilityLiveRegion="polite" color="muted" style={styles.message}>
           {message}
         </AppText>
 

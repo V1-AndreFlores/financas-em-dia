@@ -7,6 +7,8 @@ import type { BottomTabScreenProps } from '@react-navigation/bottom-tabs';
 
 import type { RootTabParamList } from '../../application/navigation/AppNavigator';
 import { useAppSelector } from '../../application/store/hooks';
+import { buildFinancialRiskAlert } from '../../domain/services/financialRiskAlert';
+import { FinancialRiskCard } from '../components/FinancialRiskCard';
 import { buildFinancialDashboard } from '../../domain/services/financialDashboard';
 import { formatCurrency } from '../../shared/utils/currency';
 import { isoDateToBr, todayIsoDate } from '../../shared/utils/date';
@@ -44,6 +46,7 @@ export function HomeScreen({ navigation }: BottomTabScreenProps<RootTabParamList
   const visibleLimit = dueExpanded && !hidden ? dueLimit : 3;
   const dashboard = useMemo(() => buildFinancialDashboard(data, { start: period.start, end: period.end }, today, Math.max(5, visibleLimit)), [data, period.start, period.end, today, visibleLimit]);
   const { position, bank } = dashboard;
+  const risk = useMemo(() => buildFinancialRiskAlert(data, today), [data, today]);
 
   const dueIcons = { bank: 'calendar-outline', benefit: 'wallet-outline', card: 'card-outline', debt: 'cash-outline', payroll: 'briefcase-outline' } as const;
   const dueCount = dashboard.overdue.count + dashboard.upcoming.count;
@@ -61,7 +64,8 @@ export function HomeScreen({ navigation }: BottomTabScreenProps<RootTabParamList
   return <AppScreen contentContainerStyle={styles.screen}>
     <HomeHeading />
     {pristine && <WelcomeGuide onAccounts={() => navigation.navigate('Relatorios', {module:'accounts'})} onAdd={() => navigation.navigate('Adicionar')} />}
-    <HomeBalanceCard balance={position.bankBalanceInCents} projected={dashboard.projectedBank} projectedDate={period.end} projectedPartial={dashboard.unknownEndAccounts > 0} pendingIncome={bank.pendingIncome} pendingExpenses={bank.pendingExpenses} today={today} partial={position.unknownAccountCount} hidden={hidden} onToggle={() => setHidden(value => !value)} />
+    <HomeBalanceCard balance={position.bankBalanceInCents} projected={dashboard.projectedBank} projectedDate={period.end} projectedPartial={dashboard.unknownEndAccounts > 0} projectedEstimated={dashboard.projectedEstimated} pendingIncome={bank.pendingIncome} pendingExpenses={bank.pendingExpenses} today={today} partial={position.unknownAccountCount} hidden={hidden} onToggle={() => setHidden(value => !value)} />
+    {risk && <FinancialRiskCard key={JSON.stringify([risk.date,risk.kind,risk.accountId])} alert={risk} hidden={hidden} canOpen={canOpenDue} onOpen={openDue} />}
     <MonthlyFlowChart income={bank.income} expenses={bank.expenses} hidden={hidden} />
     <DashboardExpenses data={data} cycleStart={period.start} today={today} hidden={hidden} />
     <AppCard style={styles.dueCard}>
@@ -79,7 +83,7 @@ export function HomeScreen({ navigation }: BottomTabScreenProps<RootTabParamList
           <View style={[styles.dueIcon, {backgroundColor: theme.colors.accentSurface}]}><Ionicons name={dueIcons[item.kind]} size={20} color={theme.colors.primary} /></View>
           <View style={styles.dueDescription}>
             <AppText style={styles.dueName}>{item.description}</AppText>
-            <AppText variant="caption" color={item.date < today ? 'expense' : 'muted'}>{item.date < today ? 'Venceu' : 'Vence em'} {isoDateToBr(item.date)}{item.kind === 'bank' ? '' : ` · ${dueLabels[item.kind]}`}</AppText>
+            <AppText variant="caption" color={item.date < today ? 'expense' : 'muted'}>{item.date < today ? 'Venceu' : 'Vence em'} {isoDateToBr(item.date)}{item.kind === 'bank' ? '' : ` · ${dueLabels[item.kind]}`}{item.plannedPaymentDate ? ` · Previsto: ${isoDateToBr(item.plannedPaymentDate)}` : ''}{item.estimatedAmount ? ' · Valor estimado' : ''}</AppText>
           </View>
           <AppText style={styles.amount}>{hidden ? '••••' : formatCurrency(item.amount)}</AppText>
           {canOpenDue(item.key) && !hidden && <Ionicons accessible={false} name="chevron-forward" size={16} color={theme.colors.primary}/>}

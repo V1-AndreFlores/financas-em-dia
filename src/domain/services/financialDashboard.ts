@@ -13,6 +13,8 @@ interface DueItem {
   description: string;
   date: string;
   amount: number;
+  plannedPaymentDate?: string;
+  estimatedAmount?: true;
 }
 const sum = (values: number[]) => values.reduce((total, value) => {
   const next = total + value;
@@ -28,7 +30,7 @@ export function buildFinancialDashboard(data: PlanningData, period: DashboardPer
   const cards = data.creditCards ?? [], purchases = data.creditCardPurchases ?? [], payments = data.creditCardPayments ?? [];
   const debts = data.debts ?? [];
   const accounts = new Map(data.accounts.map(a => [a.id, a]));
-  const {cash, movements, commitments: open} = buildConsolidatedMovements(data, today);
+  const {cash, movements, commitments: open, estimatedRecurrenceIds} = buildConsolidatedMovements(data, today, period.end);
   const operational = cash.filter(t => !t.transferId && accounts.has(t.accountId));
   const inPeriod = movements.filter(t => t.date >= period.start && t.date <= period.end);
   const flow = (benefit: boolean) => {
@@ -45,10 +47,11 @@ export function buildFinancialDashboard(data: PlanningData, period: DashboardPer
   const projectedBank = sum([...endBalances.filter(b => accounts.get(b.accountId)!.type !== 'benefit').map(b => b.projectedBalanceInCents), -openCashThrough(open, period.end)]);
   const projectedBenefits = sum(endBalances.filter(b => accounts.get(b.accountId)!.type === 'benefit').map(b => b.projectedBalanceInCents));
   const due: DueItem[] = operational.filter(t => t.status === 'pending' && t.type === 'expense').map(t => ({
-    key: `movement:${t.id}`, kind: accounts.get(t.accountId)!.type === 'benefit' ? 'benefit' : 'bank', description: t.description, date: t.date, amount: t.amountInCents,
+    key: `movement:${t.id}`, kind: accounts.get(t.accountId)!.type === 'benefit' ? 'benefit' : 'bank', description: t.description, date: t.originalDueDate ?? t.date, amount: t.amountInCents,
+    ...(t.plannedPaymentDate ? { plannedPaymentDate: t.plannedPaymentDate } : {}), ...(t.estimatedAmount ? { estimatedAmount: t.estimatedAmount } : {}),
   }));
   const invoices = calculateInvoiceBalances(calculateCardInvoices(cards, purchases.filter(p => p.purchaseDate <= today), today), payments, today);
-  due.push(...open);
+  due.push(...open.map(item => item.originalDueDate ? { ...item, date: item.originalDueDate } : item));
   const usedByCard = new Map<string, number>();
   for (const invoice of invoices) {
     usedByCard.set(invoice.cardId, sum([usedByCard.get(invoice.cardId) ?? 0, invoice.outstandingInCents]));
@@ -72,10 +75,12 @@ export function buildFinancialDashboard(data: PlanningData, period: DashboardPer
     const total = (kind: DueItem['kind']) => sum(items.filter(d => d.kind === kind).map(d => d.amount));
     return { count: items.length, bank: total('bank'), benefit: total('benefit'), card: total('card'), debt: total('debt'), payroll: total('payroll') };
   };
-  const commitments = summarize(sorted.filter(d => d.date <= period.end));
-  const priorCommitments = summarize(sorted.filter(d => d.date < period.start));
+  const commitments = summarize(sorted.filter(d => (d.plannedPaymentDate ?? d.date) <= period.end));
+  const priorCommitments = summarize(sorted.filter(d => (d.plannedPaymentDate ?? d.date) < period.start));
   const recent = [...inPeriod].sort((a, b) => b.date.localeCompare(a.date) || b.createdAt.localeCompare(a.createdAt)).slice(0, 5);
-  return { position, bank, benefit, projectedBank, projectedBenefits, unknownEndAccounts: endBalances.filter(b => !b.hasOpeningBalance).length,
+  const projectedEstimated = movements.some(t => t.status === 'pending' && t.date <= period.end &&
+    (t.estimatedAmount || estimatedRecurrenceIds.has(t.id)) && (t.commitment || accounts.get(t.accountId)?.type !== 'benefit'));
+  return { position, bank, benefit, projectedBank, projectedBenefits, projectedEstimated, unknownEndAccounts: endBalances.filter(b => !b.hasOpeningBalance).length,
     cardLimits, cardUsed: sum(cardLimits.map(c => c.used)), cardAvailable: sum(cardLimits.map(c => c.available)),
     debtBalance, unscheduledDebts, negativeDebts, negativeDebtBalance, commitments, priorCommitments,
     overdue: summarize(overdue), upcoming: summarize(upcoming), overdueItems: overdue.slice(0, dueItemLimit), upcomingItems: upcoming.slice(0, dueItemLimit), recent };

@@ -17,6 +17,7 @@ interface TransactionRowProps {
   category?: Category;
   parentCategory?: Category;
   accountName: string;
+  reviewNote?: string;
   onPress?: () => void;
   selected?: boolean;
   groupedByDate?: boolean;
@@ -29,6 +30,7 @@ export function TransactionRow({
   category: classification,
   parentCategory,
   accountName,
+  reviewNote,
   onPress,
   selected,
   groupedByDate = false,
@@ -39,6 +41,9 @@ export function TransactionRow({
   const isExpense = transaction.type === 'expense';
   const color = transaction.transferId ? theme.colors.primary : isExpense ? theme.colors.expense : theme.colors.income;
   const seriesLabel = getTransactionSeriesLabel(transaction);
+  const timingLabel = transaction.originalDueDate
+    ? `Vencimento: ${isoDateToBr(transaction.originalDueDate)}${transaction.status === 'paid' ? ` · Efetivo: ${isoDateToBr(transaction.date)}` : transaction.plannedPaymentDate ? ` · Previsto: ${isoDateToBr(transaction.plannedPaymentDate)}` : ''}`
+    : '';
   const status = transactionDisplayStatus(transaction, todayIsoDate());
 
   if (card) {
@@ -63,6 +68,9 @@ export function TransactionRow({
           <View style={{flexDirection:'row',alignItems:'center',gap:5}}>{customColor&&<View style={{width:10,height:10,borderRadius:5,backgroundColor:customColor,borderWidth:1,borderColor:theme.colors.inputBorder}}/>}<AppText variant="caption" color="muted" style={{flexShrink:1}}>{category}</AppText></View>
           <View style={cardStyles.account}><Ionicons name="wallet-outline" color={theme.colors.muted} size={15}/><AppText variant="caption" color="muted" style={cardStyles.accountText}>{accountName}</AppText></View>
           {seriesLabel && <AppText variant="caption" color="muted">{seriesLabel}</AppText>}
+          {!!timingLabel && <AppText variant="caption" color="muted">{timingLabel}</AppText>}
+          {transaction.estimatedAmount && <AppText variant="caption" color="muted">Valor estimado</AppText>}
+          {reviewNote && <AppText variant="caption" style={{color:theme.colors.warning}}>{reviewNote}</AppText>}
           {!!managed && <AppText variant="caption" color="muted">Gerenciado no módulo correspondente</AppText>}
         </View>
         <View style={[cardStyles.amount, stacked && cardStyles.amountStacked]}>
@@ -104,7 +112,9 @@ export function TransactionRow({
         <AppText variant="caption" color="muted" numberOfLines={2}>
           {transaction.incomeReceiptId ? `${categoryName} · histórico em Ajustes` : transaction.debtPaymentId ? 'Dívida · correção em Finanças' : transaction.cardPaymentId ? 'Fatura · correção em Finanças' : transaction.transferId ? (isExpense ? 'Transferência enviada' : 'Transferência recebida') : categoryName} · {accountName}{groupedByDate ? '' : ` · ${isoDateToBr(transaction.date)}`}
           {seriesLabel ? ` · ${seriesLabel}` : ''}
+          {transaction.estimatedAmount ? ' · Valor estimado' : ''}
         </AppText>
+      {!!timingLabel && <AppText variant="caption" color="muted">{timingLabel}</AppText>}
       </View>
 
       <View style={styles.amountContainer}>

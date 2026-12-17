@@ -6,6 +6,8 @@ export interface CreditCard {
   controlMode?: CardControlMode;
   /** Consulta manual ao emissor, não substitui compromissos calculados. */
   reportedUsage?: { amountInCents: number; date: string };
+  /** Conta prevista por vencimento; não representa um pagamento realizado. */
+  plannedPayments?: { dueDate: string; accountId?: string; plannedPaymentDate?: string }[];
   id: string;
   name: string;
   limitInCents: number;

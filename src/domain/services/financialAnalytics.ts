@@ -63,7 +63,7 @@ export function buildFinancialAnalytics(data: PlanningData, filter: AnalyticsFil
   const rootId = (id: string) => parentById.get(id) ?? id;
   const flowGroupId = (id: string) => filter.categoryId ? id : rootId(id);
   const cards = data.creditCards ?? [], purchases = data.creditCardPurchases ?? [], payments = data.creditCardPayments ?? [], debts = data.debts ?? [];
-  const {cash, pending, commitments: open} = buildConsolidatedMovements(data, filter.asOf);
+  const {cash, pending, commitments: open} = buildConsolidatedMovements(data, filter.asOf, end);
   const accountMovements = cash.filter(t => accountIds.has(t.accountId));
   const operational = [...accountMovements, ...(filter.scope === 'bank' ? pending : [])].filter(t => !t.transferId && (!filter.categoryId || (t.categoryId === filter.categoryId || rootId(t.categoryId) === filter.categoryId)));
   const inPeriod = <T extends { date: string }>(items: T[], from: string, to: string) => items.filter(t => t.date >= from && t.date <= to);
@@ -103,5 +103,5 @@ export function buildFinancialAnalytics(data: PlanningData, filter: AnalyticsFil
     consolidatedInvoicesTotal: sum(purchases.filter(p => p.consolidatedInvoice && p.purchaseDate <= filter.asOf && p.consolidatedInvoice.dueDate >= first && p.consolidatedInvoice.dueDate <= end).map(p => p.amountInCents)),
     cardOutstanding: sum(invoicesNow.map(i => i.outstandingInCents)), debtOutstanding: sum(debts.map(d => debtOutstanding(d, filter.asOf))),
     cardLimits: cards.map(c => { const used = sum(invoicesNow.filter(i => i.cardId === c.id).map(i => i.outstandingInCents)); return { id: c.id, name: c.name, used, limit: c.limitInCents, available: c.isActive ? Math.max(0, c.limitInCents - used) : 0 }; }),
-    overdue: { card: sum(commitments.filter(c => c.kind === 'card' && c.date < filter.asOf).map(c => c.amount)), debt: sum(commitments.filter(c => c.kind === 'debt' && c.date < filter.asOf).map(c => c.amount)), payroll: sum(commitments.filter(c => c.kind === 'payroll' && c.date < filter.asOf).map(c => c.amount)) } };
+    overdue: { card: sum(commitments.filter(c => c.kind === 'card' && (c.originalDueDate ?? c.date) < filter.asOf).map(c => c.amount)), debt: sum(commitments.filter(c => c.kind === 'debt' && c.date < filter.asOf).map(c => c.amount)), payroll: sum(commitments.filter(c => c.kind === 'payroll' && c.date < filter.asOf).map(c => c.amount)) } };
 }

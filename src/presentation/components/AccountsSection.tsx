@@ -3,13 +3,11 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { StyleSheet, View, useWindowDimensions } from 'react-native';
 import { commitAccount, deleteAccount, commitBalanceAdjustment, store } from '../../application/store';
 import { useAppSelector } from '../../application/store/hooks';
-import { withCardPaymentTransactions } from '../../domain/services/creditCardPayments';
+import { buildConsolidatedMovements } from '../../domain/services/financialConsolidation';
 import { calculateAccountBalances } from '../../domain/services/financialBalance';
 import { summarizeAccountPositions, partitionAccountsForManagement } from '../models/accountCardPresentation';
 import type { Account } from '../../domain/entities/Account';
 import { accountHasTransactionLinks, supportsOverdraft } from '../../domain/services/accountManagement';
-import { withIncomeTransactions } from '../../domain/services/incomeManagement';
-import { withDebtPaymentTransactions } from '../../domain/services/debtPayments';
 import { formatCurrency } from '../../shared/utils/currency';
 import { isoDateToBr, todayIsoDate } from '../../shared/utils/date';
 import { AccountLimitDetails } from './AccountLimitDetails';
@@ -35,7 +33,7 @@ export function AccountsSection() {
   const incomeRecords = useAppSelector(state => state.income.items);
   const cardPayments = useAppSelector(state => state.creditCardPayments.items);
   const cards = useAppSelector(state => state.creditCards.items);
-  const cashMovements = useMemo(() => withIncomeTransactions(withDebtPaymentTransactions(withCardPaymentTransactions(transactions, cardPayments, cards), debts), incomeRecords, categories), [transactions, cardPayments, cards, debts, incomeRecords, categories]);
+  const purchases = useAppSelector(state => state.creditCardPurchases.items);
   const [showInactive, setShowInactive] = useState(false);
   const { fontScale } = useWindowDimensions();
   const [adjustmentSession, setAdjustmentSession] = useState<{account:Account; balance:number; expected:ReturnType<typeof store.getState>; date:string} | null>(null);
@@ -43,6 +41,8 @@ export function AccountsSection() {
   const accountBusyRef = useRef(false);
   const [accountPendingToggle, setAccountPendingToggle] = useState<Account | null>(null);
   const balanceDate = todayIsoDate();
+  const cashMovements = useMemo(() => buildConsolidatedMovements({accounts, categories, transactions, creditCards:cards, creditCardPurchases:purchases, creditCardPayments:cardPayments, debts, incomeRecords}, balanceDate).movements,
+    [accounts,categories,transactions,cards,purchases,cardPayments,debts,incomeRecords,balanceDate]);
   const balances = useMemo(() => new Map(calculateAccountBalances(accounts, cashMovements, balanceDate)
     .map((balance) => [balance.accountId, balance])), [accounts, cashMovements, balanceDate]);
   const accountSummary = useMemo(() => summarizeAccountPositions(accounts.filter(a => a.type !== 'benefit'), balances), [accounts, balances]);
@@ -57,6 +57,7 @@ export function AccountsSection() {
   const linked = (id: string) => accounts.some(a => a.id === id && a.balanceAdjustments?.length) || accountHasTransactionLinks(transactions, id) ||
     incomeRecords.some(r => r.receipts.some(p => p.accountId === id)) ||
     cardPayments.some(p => p.accountId === id) ||
+    cards.some(c => c.plannedPayments?.some(p => p.accountId === id)) ||
     debts.some(d => debtAccountReferences(d).some(p => p.accountId === id));
   useEffect(
     () => () => {
@@ -175,7 +176,7 @@ export function AccountsSection() {
           onPress={() => setAccountPendingDeletion(account)}
         />
       </View>
-      {linked(account.id) && <AppText variant="caption" color="muted">Esta conta possui histórico e não pode ser excluída.</AppText>}
+      {linked(account.id) && <AppText variant="caption" color="muted">Esta conta possui registros ou previsões vinculadas e não pode ser excluída.</AppText>}
       </DetailDisclosure>
     </AppCard>
   );

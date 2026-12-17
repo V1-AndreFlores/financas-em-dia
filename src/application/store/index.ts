@@ -28,7 +28,7 @@ import { planDebtOperation, type DebtOperation } from '../../domain/services/deb
 import { debtsReducer, debtsReplaced } from '../../features/debts/debtsSlice';
 import type { Account } from '../../domain/entities/Account';
 import type { CreditCardPayment } from '../../domain/entities/CreditCardPayment';
-import { ensurePaidInvoicesUnchanged, planCardPayment, type CardPaymentOperation } from '../../domain/services/creditCardPayments';
+import { calculateInvoiceBalances, ensurePaidInvoicesUnchanged, planCardPayment, type CardPaymentOperation } from '../../domain/services/creditCardPayments';
 import { creditCardPaymentsReducer, creditCardPaymentsReplaced } from '../../features/creditCards/creditCardPaymentsSlice';
 import { todayIsoDate } from '../../shared/utils/date';
 import type { CreditCardPurchase } from '../../domain/entities/CreditCardPurchase';
@@ -36,6 +36,7 @@ import { calculateCardInvoices, planCreditCardPurchase, type CreditCardPurchaseO
 import { creditCardPurchasesReducer, creditCardPurchasesReplaced } from '../../features/creditCards/creditCardPurchasesSlice';
 import type { CreditCard } from '../../domain/entities/CreditCard';
 import { planCreditCardSave } from '../../domain/services/creditCardManagement';
+import { planInvoicePaymentAccount, planInvoicePaymentDate, pruneInvoicePaymentPlans, validateInvoicePaymentAccounts } from '../../domain/services/invoicePaymentPlanning';
 import { creditCardsReducer, creditCardsReplaced } from '../../features/creditCards/creditCardsSlice';
 import { planTransfer, type TransferOperation } from '../../domain/services/transferManagement';
 import { planBalanceAdjustment, type BalanceAdjustmentDraft } from '../../domain/services/balanceAdjustments';
@@ -125,7 +126,7 @@ const budgetsCommitted = createAction<Budget[]>('app/budgetsCommitted');
 const incomeCommitted = createAction<IncomeRecord[]>('app/incomeCommitted');
 const debtsCommitted = createAction<Debt[]>('app/debtsCommitted');
 const creditCardPaymentsCommitted = createAction<CreditCardPayment[]>('app/creditCardPaymentsCommitted');
-const creditCardPurchasesCommitted = createAction<CreditCardPurchase[]>('app/creditCardPurchasesCommitted');
+const creditCardPurchasesCommitted = createAction<{purchases: CreditCardPurchase[]; cards: CreditCard[]}>('app/creditCardPurchasesCommitted');
 const creditCardDataCommitted = createAction<CreditCard[]>('app/creditCardDataCommitted');
 const transactionDataCommitted = createAction<FinancialTransaction[]>('app/transactionDataCommitted');
 let replacing = false;
@@ -155,7 +156,7 @@ function rootReducer(state: ReturnType<typeof combinedReducer> | undefined, acti
     return { ...state, creditCardPayments: { items: action.payload } };
   }
   if (state && creditCardPurchasesCommitted.match(action)) {
-    return { ...state, creditCardPurchases: { items: action.payload } };
+    return { ...state, creditCardPurchases: { items: action.payload.purchases }, creditCards: { items: action.payload.cards } };
   }
   if (state && creditCardDataCommitted.match(action)) {
     return { ...state, creditCards: { items: action.payload } };
@@ -191,10 +192,10 @@ function rootReducer(state: ReturnType<typeof combinedReducer> | undefined, acti
     if (JSON.stringify(previous?.balanceAdjustments) !== JSON.stringify(action.payload.balanceAdjustments) || (previous?.balanceAdjustments?.length && (previous.initialBalanceDate !== action.payload.initialBalanceDate || previous.initialBalanceInCents !== action.payload.initialBalanceInCents || previous.type !== action.payload.type))) return state;
   }
   if (state && accountAdded.match(action) && action.payload.balanceAdjustments !== undefined) return state;
-  if (state && accountDeleted.match(action) && state.accounts.items.some(a => a.id === action.payload && a.balanceAdjustments?.length)) return state;
+  if (state && accountDeleted.match(action) && (state.accounts.items.some(a => a.id === action.payload && a.balanceAdjustments?.length) || state.creditCards.items.some(c => c.plannedPayments?.some(p => p.accountId === action.payload)))) return state;
   if (state && (accountUpdated.match(action) || accountArchived.match(action))) {
     const accounts = state.accounts.items.map(a => accountUpdated.match(action) && a.id === action.payload.id ? action.payload : accountArchived.match(action) && a.id === action.payload ? { ...a, isActive: false } : a);
-    try { validateIncomeAccounts(state.income.items, accounts); } catch { return state; }
+    try { validateIncomeAccounts(state.income.items, accounts); validateInvoicePaymentAccounts(state.creditCards.items, accounts); } catch { return state; }
   }
   if (state && debtsReplaced.match(action) && (replacing || state.app.isHydrated)) return state;
   if (state && replacing && (persistedActions(action) || creditCardsReplaced.match(action) || creditCardPurchasesReplaced.match(action) || creditCardPaymentsReplaced.match(action))) return state;
@@ -501,6 +502,7 @@ export async function commitAccount(draft: Account, expectedAccounts: Account[],
     throw new Error('A conta possui pagamentos de fatura; preserve o tipo e a data de abertura.');
   }
   const nextAccounts = planAccountSave(current.accounts, current.transactions, draft);
+  validateInvoicePaymentAccounts(state.creditCards.items, nextAccounts);
   validateDebtPaymentAccounts(state.debts.items, nextAccounts);
   validateIncomeAccounts(state.income.items, nextAccounts);
   replacing = true;
@@ -540,6 +542,7 @@ export async function deleteAccount(id: string, expectedAccounts: Account[], exp
     throw new Error('Os dados mudaram. Revise a conta e tente novamente.');
   }
   if (state.creditCardPayments.items.some(p => p.accountId === id)) throw new Error('A conta possui pagamentos de fatura.');
+  if (state.creditCards.items.some(c => c.plannedPayments?.some(p => p.accountId === id))) throw new Error('Remova ou altere a conta prevista das faturas antes de excluir a conta.');
   if (state.income.items.some(r => r.receipts.some(p => p.accountId === id))) throw new Error('A conta possui recebimentos vinculados.');
   if (state.debts.items.some(d => debtAccountReferences(d).some(p => p.accountId === id))) throw new Error('A conta possui pagamentos de dívida.');
   const current = getSnapshot(state);
@@ -601,6 +604,37 @@ export async function commitCreditCard(draft: CreditCard, expectedCards: CreditC
   } finally { replacing = false; }
 }
 
+/** Salva exclusivamente a previsão da fatura, sem gerar movimentação de caixa. */
+type InvoicePlanExpected = Pick<RootState, 'accounts' | 'creditCards' | 'creditCardPurchases' | 'creditCardPayments'>;
+export function commitInvoicePaymentAccount(cardId: string, dueDate: string, accountId: string | null, expected: InvoicePlanExpected): Promise<void> {
+  return commitInvoicePlan(cardId, dueDate, 'account', accountId, expected);
+}
+export function commitInvoicePaymentDate(cardId: string, dueDate: string, date: string | null, expected: InvoicePlanExpected): Promise<void> {
+  return commitInvoicePlan(cardId, dueDate, 'date', date, expected);
+}
+async function commitInvoicePlan(cardId: string, dueDate: string, kind: 'account' | 'date', value: string | null, expected: InvoicePlanExpected): Promise<void> {
+  const state = store.getState();
+  if (replacing || !state.app.isHydrated || state.accounts !== expected.accounts || state.creditCards !== expected.creditCards ||
+      state.creditCardPurchases !== expected.creditCardPurchases || state.creditCardPayments !== expected.creditCardPayments) {
+    throw new Error('Os dados mudaram. Revise a fatura e tente novamente.');
+  }
+  const today = todayIsoDate();
+  const invoices = calculateInvoiceBalances(calculateCardInvoices(state.creditCards.items, state.creditCardPurchases.items), state.creditCardPayments.items, today);
+  const cards = kind === 'account'
+    ? planInvoicePaymentAccount(state.creditCards.items, state.accounts.items, invoices, cardId, dueDate, value, today, new Date().toISOString())
+    : planInvoicePaymentDate(state.creditCards.items, invoices, cardId, dueDate, value, today, new Date().toISOString());
+  if (cards === state.creditCards.items) return;
+  const current = getSnapshot(state);
+  replacing = true; revision += 1;
+  try {
+    await enqueue(async () => {
+      await appDataRepository.save(current);
+      await appDataRepository.save({ ...current, creditCards: cards });
+      store.dispatch(creditCardDataCommitted(cards));
+    });
+  } finally { replacing = false; }
+}
+
 /** Exclui exclusivamente cartões sem histórico, com a mesma proteção de revisão e gravação do cadastro. */
 export async function deleteCreditCard(id: string, expectedCards: CreditCard[]): Promise<void> {
   const state = store.getState();
@@ -630,16 +664,18 @@ export async function commitCreditCardPurchase(operation: CreditCardPurchaseOper
   }
   const current = getSnapshot(state);
   const purchases = planCreditCardPurchase(state.creditCardPurchases.items, state.creditCards.items, state.categories.items, operation);
+  const invoices = calculateCardInvoices(state.creditCards.items, purchases);
   if (state.creditCardPayments.items.length) ensurePaidInvoicesUnchanged(calculateCardInvoices(state.creditCards.items, state.creditCardPurchases.items),
-    calculateCardInvoices(state.creditCards.items, purchases), state.creditCardPayments.items);
+    invoices, state.creditCardPayments.items);
+  const cards = pruneInvoicePaymentPlans(state.creditCards.items, invoices);
   replacing = true;
   revision += 1;
   try {
     await enqueue(async () => {
       await appDataRepository.save(current);
       const { creditCardPurchases: _previous, ...remaining } = current;
-      await appDataRepository.save({ ...remaining, ...(purchases.length ? { creditCardPurchases: purchases } : {}) });
-      store.dispatch(creditCardPurchasesCommitted(purchases));
+      await appDataRepository.save({ ...remaining, ...(cards.length ? { creditCards: cards } : {}), ...(purchases.length ? { creditCardPurchases: purchases } : {}) });
+      store.dispatch(creditCardPurchasesCommitted({purchases, cards}));
     });
   } finally { replacing = false; }
 }

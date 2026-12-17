@@ -1,3 +1,4 @@
+import { validateTransactionTiming } from '../../domain/services/transactionTiming';
 import { isHousingGrossIncome } from '../../domain/entities/Settings';
 import { validateBalanceAdjustments } from '../../domain/services/balanceAdjustments';
 import { categoryPreferences } from '../../domain/services/categoryPreferences';
@@ -11,6 +12,7 @@ import type { Account } from '../../domain/entities/Account';
 import { supportsOverdraft } from '../../domain/services/accountManagement';
 import { validateCreditCardPayments } from '../../domain/services/creditCardPayments';
 import { calculateCardInvoices, validateCreditCardPurchases } from '../../domain/services/creditCardPurchases';
+import { pruneInvoicePaymentPlans, validateInvoicePaymentAccounts } from '../../domain/services/invoicePaymentPlanning';
 import { validateCreditCards } from '../../domain/services/creditCardManagement';
 import type { AppSnapshot } from '../../domain/entities/AppSnapshot';
 import type { Category, CategoryType } from '../../domain/entities/Category';
@@ -191,7 +193,8 @@ function normalizeRecurrenceTemplate(value: unknown): RecurrenceTemplate | undef
       (value.notes !== undefined && typeof value.notes !== 'string')) return undefined;
   return { anchorOccurrence: value.anchorOccurrence, date: value.date, type: value.type,
     description: value.description, amountInCents: value.amountInCents,
-    categoryId: value.categoryId, accountId: value.accountId, notes: value.notes as string | undefined };
+    categoryId: value.categoryId, accountId: value.accountId, notes: value.notes as string | undefined,
+    ...(value.estimatedAmount === true ? { estimatedAmount: true as const } : {}) };
 }
 
 function normalizeRecurringMetadata(
@@ -283,6 +286,7 @@ function normalizeTransactions(value: unknown): FinancialTransaction[] {
         categoryId: transaction.categoryId,
         accountId: transaction.accountId,
         status: transaction.status,
+        ...validateTransactionTiming(transaction),
         notes: typeof transaction.notes === 'string' ? transaction.notes : undefined,
         entryMode: isEntryMode(transaction.entryMode)
           ? transaction.entryMode
@@ -312,12 +316,14 @@ export function normalizeAppSnapshot(snapshot: unknown): AppSnapshot {
 
   const persistedSettings = isRecord(snapshot.settings) ? snapshot.settings : {};
   const categories = normalizeCategories(snapshot.categories, defaults.categories);
-  const cards = snapshot.creditCards !== undefined ? validateCreditCards(snapshot.creditCards) : [];
+  let cards = snapshot.creditCards !== undefined ? validateCreditCards(snapshot.creditCards) : [];
 
   const accounts = normalizeAccounts(snapshot.accounts, defaults.accounts);
   const debts = snapshot.debts !== undefined ? validateDebts(snapshot.debts) : [];
   validateDebtPaymentAccounts(debts, accounts);
   const purchases = snapshot.creditCardPurchases !== undefined ? validateCreditCardPurchases(snapshot.creditCardPurchases, cards, categories) : [];
+  cards = pruneInvoicePaymentPlans(cards, calculateCardInvoices(cards, purchases));
+  validateInvoicePaymentAccounts(cards, accounts);
   return {
     version: 3,
     accounts,

@@ -76,7 +76,7 @@ const transactionsSlice = createSlice({
     ) {
       const transaction = state.items.find((item) => item.id === action.payload.id);
 
-      if (transaction && !transaction.transferId) {
+      if (transaction && !transaction.transferId && !transaction.originalDueDate && !transaction.estimatedAmount) {
         transaction.status = action.payload.status;
         transaction.updatedAt = new Date().toISOString();
       }

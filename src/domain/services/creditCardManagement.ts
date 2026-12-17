@@ -24,18 +24,33 @@ export function validateCreditCards(value: unknown): CreditCard[] {
     const reported = card.reportedUsage as CreditCard['reportedUsage'];
     if (reported !== undefined && (!reported || typeof reported !== 'object' || Array.isArray(reported) ||
       !Number.isSafeInteger(reported.amountInCents) || reported.amountInCents < 0 || typeof reported.date !== 'string' || !parseIsoDate(reported.date))) throw new Error('Limite utilizado informado inválido.');
+    const plans = card.plannedPayments;
+    const plannedPayments: NonNullable<CreditCard['plannedPayments']> = [];
+    if (plans !== undefined) {
+      if (!Array.isArray(plans)) throw new Error('Contas previstas inválidas.');
+      const dates = new Set<string>();
+      for (const item of plans) {
+        if (!item || typeof item !== 'object' || typeof item.dueDate !== 'string' || !parseIsoDate(item.dueDate)
+          || dates.has(item.dueDate) || (item.accountId !== undefined && (typeof item.accountId !== 'string' || !item.accountId.trim()))
+          || (item.plannedPaymentDate !== undefined && (typeof item.plannedPaymentDate !== 'string' || !parseIsoDate(item.plannedPaymentDate) || item.plannedPaymentDate <= item.dueDate))
+          || (!item.accountId && !item.plannedPaymentDate)) throw new Error('Conta ou data prevista de fatura inválida.');
+        dates.add(item.dueDate);
+        plannedPayments.push({ dueDate: item.dueDate, ...(item.accountId ? { accountId: item.accountId } : {}), ...(item.plannedPaymentDate ? { plannedPaymentDate: item.plannedPaymentDate } : {}) });
+      }
+    }
     ids.add(card.id);
     return { id: card.id, name: card.name, limitInCents: card.limitInCents,
       closingDay: card.closingDay as number, dueDay: card.dueDay as number,
       isActive: card.isActive, createdAt: card.createdAt, updatedAt: card.updatedAt,
       ...(card.controlMode !== undefined ? { controlMode: card.controlMode as CardControlMode } : {}),
+      ...(plannedPayments.length ? { plannedPayments } : {}),
       ...(reported !== undefined ? { reportedUsage: { amountInCents: reported.amountInCents, date: reported.date } } : {}) };
   });
 }
 
 export function planCreditCardSave(cards: CreditCard[], draft: CreditCard): CreditCard[] {
   const existing = cards.find(card => card.id === draft.id);
-  const [validated] = validateCreditCards([{ ...draft, createdAt: existing?.createdAt ?? draft.createdAt }]);
+  const [validated] = validateCreditCards([{ ...draft, plannedPayments: existing?.plannedPayments, createdAt: existing?.createdAt ?? draft.createdAt }]);
   if (!validated) throw new Error('Cartão inválido.');
   return existing ? cards.map(card => card.id === draft.id ? validated : card) : [...cards, validated];
 }

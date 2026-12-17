@@ -2,17 +2,18 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 
 import type { AppSnapshot, LocalRecoveryBackup } from '../../domain/entities/AppSnapshot';
 import type { IAppDataRepository } from '../../domain/repositories/IAppDataRepository';
+import { parsePersistedSnapshot } from '../seed/preparePersistedSnapshot';
 import { STORAGE_KEYS } from '../../shared/constants/storage';
 
 export class AsyncStorageAppDataRepository implements IAppDataRepository {
   async load(): Promise<AppSnapshot | null> {
     const value = await AsyncStorage.getItem(STORAGE_KEYS.appSnapshot);
 
-    if (!value) {
+    if (value === null) {
       return null;
     }
 
-    return JSON.parse(value) as AppSnapshot;
+    return parsePersistedSnapshot(value);
   }
 
   async save(snapshot: AppSnapshot): Promise<void> {

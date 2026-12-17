@@ -1,6 +1,6 @@
 import type { FinancialStatement, StatementSection, StatementTable } from '../../domain/services/financialStatement';
 import { formatStatementCell, selectStatementTables, STATEMENT_SECTIONS, type StatementDetail } from '../../domain/services/statementExport';
-import { isoDateToBr } from '../../shared/utils/date';
+import { addDaysToIso, isoDateToBr } from '../../shared/utils/date';
 
 export const MAX_STATEMENT_PDF_BYTES = 16 * 1024 * 1024;
 const MAX_PAGES = 1500;
@@ -54,6 +54,11 @@ function wrap(value: string, width: number, size: number): string[] {
 export function renderStatementPdf(statement: FinancialStatement, sections: readonly StatementSection[], detail: StatementDetail): string {
   const tables = selectStatementTables(statement, sections, detail);
   const notices = statement.notices.filter(notice => {
+    if (notice.startsWith('Previsão diária') || notice.startsWith('Há entradas e saídas previstas')) return sections.includes('summary');
+    if (notice.startsWith('Recorrências estimadas no extrato') || notice.startsWith('Previsão do extrato') || notice.startsWith('Revisão de recorrências')) {
+      return sections.includes('summary') || sections.includes('movements');
+    }
+    if (notice.startsWith('Possível duplicidade de faturas')) return sections.includes('summary') || (sections.includes('cards') && sections.includes('movements'));
     if (/^\d/.test(notice)) {
       if (notice.includes('conta(s)') && !sections.includes('summary') && !sections.includes('accounts')) return false;
       if (notice.includes('dívida(s)') && !sections.includes('debts')) return false;
@@ -61,16 +66,18 @@ export function renderStatementPdf(statement: FinancialStatement, sections: read
     }
     return !notice.startsWith('Limite de geração');
   });
-  return renderLocalReportPdf({ tables, subtitle: `Extrato financeiro ${detail === 'full' ? 'completo' : 'resumido'} | BRL`,
+  const followup = statement.options.followup;
+  return renderLocalReportPdf({ tables, subtitle: detail === 'followup' ? 'Acompanhamento financeiro | BRL' : `Extrato financeiro ${detail === 'full' ? 'completo' : 'resumido'} | BRL`,
     reference: `Período: ${isoDateToBr(statement.options.start)} a ${isoDateToBr(statement.options.end)} | Posição: ${isoDateToBr(statement.options.asOf)}`,
     scope: STATEMENT_SECTIONS.filter(s => sections.includes(s.id)).map(s => s.label).join(' | '),
-    horizon: 'Valores ausentes não equivalem a zero.', notices,
+    horizon: followup ? `Previsão: ${isoDateToBr(statement.options.asOf)} a ${isoDateToBr(addDaysToIso(statement.options.asOf,followup.days))} (${followup.days} dias futuros e a referência). Gerado em ${new Date(followup.generatedAt).toLocaleString('pt-BR')}. Aplicativo ${followup.appVersion} | Esquema do relatório ${statement.schemaVersion}. Valores ausentes não equivalem a zero.` : 'Valores ausentes não equivalem a zero.',
+    notices, includeContents: detail === 'followup',
     sectionLabel: section => STATEMENT_SECTIONS.find(s => s.id === section)!.label });
 }
 
 /** Shared local text renderer; the caller selects and validates the data. */
 export function renderLocalReportPdf(report: { tables: StatementTable[]; subtitle: string; reference: string; scope: string;
-  horizon: string; notices: string[]; sectionLabel: (section: StatementSection) => string }): string {
+  horizon: string; notices: string[]; includeContents?: boolean; sectionLabel: (section: StatementSection) => string }): string {
   const { tables } = report;
   const pages: string[][] = [];
   let page: string[] = [];
@@ -109,15 +116,53 @@ export function renderLocalReportPdf(report: { tables: StatementTable[]; subtitl
   paragraph('Nomes e descrições podem conter dados pessoais. PDF sem senha; compartilhe apenas com destinatários de confiança.');
   paragraph('Caracteres fora da fonte padrão são exibidos por seu código Unicode (\\u{...}).'); y -= 12;
   paragraph('Critérios e limitações dos cálculos detalhados ao final do relatório.', 9); y -= 6;
+  const contents = new Map<StatementSection,{page:string[]; at:number}>();
+  if (report.includeContents) {
+    paragraph('Sumário',13,true);
+    for (const section of new Set(tables.map(t=>t.section))) {
+      ensure(20);
+      contents.set(section,{page,at:y});
+      paragraph(report.sectionLabel(section),10);
+    }
+    y -= 12;
+  }
+  const pageNumbers = new Map<StatementSection,number>();
   let previousSection: StatementSection | undefined;
   for (const table of tables) {
     continuation = '';
     ensure(86);
-    if (previousSection !== table.section) { y -= 7; paragraph(report.sectionLabel(table.section), 15, true); rule(y + 3); y -= 9; previousSection = table.section; }
+    if (previousSection !== table.section) { y -= 7; paragraph(report.sectionLabel(table.section), 15, true); rule(y + 3); y -= 9; previousSection = table.section; pageNumbers.set(table.section,pages.length); }
     paragraph(table.title, 12, true); continuation = table.title;
     paragraph(table.scope.replace(/\b\d{4}-\d{2}-\d{2}\b/g, d => isoDateToBr(d)), 9);
     paragraph(`${table.rows.length} registro(s)`, 9); y -= 5;
     if (!table.rows.length) { paragraph('Nenhum registro.', 10); y -= 10; continue; }
+    if (table.compact && table.columns.length >= 3 && table.columns.length <= 6) {
+      const weights = table.columns.map(c=>c.format==='text'?1.65:c.format==='date'?1:1.12);
+      const total = weights.reduce((a,b)=>a+b,0);
+      const widths = weights.map(w=>Math.floor((RIGHT-LEFT-8*(weights.length-1))*w/total));
+      const positions = widths.map((_,i)=>LEFT+widths.slice(0,i).reduce((a,b)=>a+b+8,0));
+      const font = 9, step = 12;
+      const headers = () => {
+        const labels = table.columns.map((c,i)=>wrap(c.label,widths[i]!,font));
+        const count = Math.max(...labels.map(l=>l.length));
+        for(let k=0;k<count;k++) {
+          labels.forEach((l,i)=>{if(l[k])line(l[k]!,positions[i]!,y,font,true);}); y-=step;
+        }
+        rule(y+2); y-=6;
+      };
+      ensure(70); headers();
+      for(const [index,row] of table.rows.entries()) {
+        const cells=table.columns.map((c,i)=>wrap(formatStatementCell(row[i]!,c),widths[i]!,font));
+        const count=Math.max(...cells.map(c=>c.length));
+        if(y-Math.min(count*step+7,150)<BOTTOM){newPage();headers();}
+        for(let k=0;k<count;k++){
+          if(y-step<BOTTOM){newPage();paragraph(`Registro ${index+1} - continuação`,9,true);headers();}
+          cells.forEach((c,i)=>{if(c[k])line(c[k]!,positions[i]!,y,font);});y-=step;
+        }
+        rule(y+1);y-=6;
+      }
+      y-=12;continue;
+    }
     if (table.columns.length === 2) {
       const widths = [320, 184], positions = [LEFT, LEFT + 335];
       const headers = () => {
@@ -169,6 +214,11 @@ export function renderLocalReportPdf(report: { tables: StatementTable[]; subtitl
   ensure(55); paragraph('Critérios de leitura', 13, true); continuation = 'Critérios de leitura';
   for (const notice of report.notices) {
     paragraph(`- ${notice}`, 9); y -= 4;
+  }
+  // Preenche a paginação do sumário depois de conhecer as quebras reais.
+  for (const [section,entry] of contents) {
+    const n = pageNumbers.get(section);
+    if (n) { const previous = page; page = entry.page; line(String(n), RIGHT-24, entry.at,10,true); page = previous; }
   }
   // Todo o arquivo é ASCII: comprimento de string equivale a bytes para xref e streams.
   const objects = ['<< /Type /Catalog /Pages 2 0 R >>', `<< /Type /Pages /Count ${pages.length} /Kids [${pages.map((_, i) => `${5 + i * 2} 0 R`).join(' ')}] >>`, '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>', '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>'];

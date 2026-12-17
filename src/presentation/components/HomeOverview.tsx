@@ -20,9 +20,9 @@ export function HomeHeading({ title = 'Sua visão financeira' }: { title?: strin
   </View>;
 }
 
-export function HomeBalanceCard({ balance, today, partial, hidden, onToggle, projected, projectedDate, projectedPartial, pendingIncome, pendingExpenses }: {
+export function HomeBalanceCard({ balance, today, partial, hidden, onToggle, projected, projectedDate, projectedPartial, projectedEstimated, pendingIncome, pendingExpenses }: {
   balance: number; today: string; partial: number; hidden: boolean; onToggle: () => void;
-  projected: number; projectedDate: string; projectedPartial: boolean; pendingIncome: number; pendingExpenses: number;
+  projected: number; projectedDate: string; projectedPartial: boolean; projectedEstimated?: boolean; pendingIncome: number; pendingExpenses: number;
 }) {
   const { theme, resolvedMode } = useAppTheme();
   const { width, fontScale } = useWindowDimensions();
@@ -46,7 +46,7 @@ export function HomeBalanceCard({ balance, today, partial, hidden, onToggle, pro
     <View style={{gap: 4, marginVertical: 8, paddingTop: 8, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: theme.colors.border}}>
       <View style={styles.balanceHeader}><Ionicons name="calendar-outline" size={20} color={theme.colors.primary} accessible={false}/><AppText color="muted" variant="caption" style={{flex:1}}>Saldo previsto em {isoDateToBr(projectedDate)}</AppText></View>
       <MoneyValue variant="title" color={!hidden && projected < 0 ? 'expense' : 'primary'} value={hidden ? 'R$ ••••' : formatCurrency(projected)} />
-      <AppText variant="caption" color="muted">{projectedPartial ? 'Previsão parcial: há contas sem saldo inicial nesta data. ' : ''}Inclui faturas e parcelas em aberto até esta data. Não as repita como despesas avulsas.</AppText>
+      <AppText variant="caption" color="muted">{projectedPartial ? 'Previsão parcial: há contas sem saldo inicial nesta data. ' : ''}Inclui faturas e parcelas em aberto até esta data. Não as repita como despesas avulsas.{projectedEstimated ? ' Inclui valores estimados.' : ''}</AppText>
     </View>
     <View style={[styles.metrics, narrow && {flexDirection: 'column'}]}>
       {([

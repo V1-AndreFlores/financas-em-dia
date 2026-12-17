@@ -44,6 +44,7 @@ export function CreditCardInvoicePayments({ invoice, quickEntry = false }: { inv
     setDate(isoDateToBr(todayIsoDate())); setAccountId(resolveChoiceId('', available)); setVisible(true);
   }
   function review() {
+    if (invoice.estimatedAmount) {setError('Confirme o valor total da fatura antes de registrar o pagamento.'); return;}
     const paymentDate = brDateToIso(date);
     if (!paymentDate) { setError('Informe uma data válida.'); return; }
     const op: CardPaymentOperation = { type: 'pay', payment: { id: createId('payment'), cardId: invoice.cardId,
@@ -62,10 +63,11 @@ export function CreditCardInvoicePayments({ invoice, quickEntry = false }: { inv
     catch (cause) { setError(cause instanceof Error ? cause.message : 'Não foi possível salvar.'); }
     finally { busyRef.current = false; setBusy(false); }
   }
-  const payable = invoice.closingDate <= todayIsoDate() && invoice.outstandingInCents > 0;
+  const payable = !invoice.estimatedAmount && invoice.closingDate <= todayIsoDate() && invoice.outstandingInCents > 0;
   useEffect(() => { if (quickEntry && payable && available.length) open(null); }, [quickEntry]);
   const pendingReversal = operation?.type === 'reverse' ? history.find(p => p.id === operation.id) : undefined;
   return <>
+    {invoice.estimatedAmount && <AppText variant="caption" color="muted">Confirme o total da fatura antes de registrar o pagamento.</AppText>}
     {payable && <AppButton title="Pagar fatura" leadingIcon="checkmark-circle-outline" disabled={!available.length} onPress={() => open(null)} fullWidth />}
     {payable && !available.length && <AppText color="muted">Cadastre ou reative uma conta não benefício para registrar o pagamento.</AppText>}
     {invoice.closingDate > todayIsoDate() && <AppText variant="caption" color="muted">Pagamento disponível após o fechamento.</AppText>}

@@ -2,6 +2,7 @@ import * as SQLite from 'expo-sqlite';
 
 import type { AppSnapshot, LocalRecoveryBackup } from '../../domain/entities/AppSnapshot';
 import type { IAppDataRepository } from '../../domain/repositories/IAppDataRepository';
+import { parsePersistedSnapshot } from '../seed/preparePersistedSnapshot';
 import { SQLITE_DATABASE_NAME } from '../../shared/constants/storage';
 
 interface SnapshotRow {
@@ -44,7 +45,7 @@ export class SQLiteAppDataRepository implements IAppDataRepository {
       return null;
     }
 
-    return JSON.parse(row.json) as AppSnapshot;
+    return parsePersistedSnapshot(row.json);
   }
 
   async save(snapshot: AppSnapshot): Promise<void> {

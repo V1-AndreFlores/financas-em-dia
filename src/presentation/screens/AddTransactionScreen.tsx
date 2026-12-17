@@ -149,6 +149,7 @@ function EntryForm({ initialType, duplicate, closeGuard, onBack, onDiscard }: { 
   const [date, setDate] = useState(isoDateToBr(todayIsoDate()));
   const [categoryId, setCategoryId] = useState(duplicate?.categoryId ?? '');
   const [accountId, setAccountId] = useState(() => suggestEntryAccount(duplicate?.accountId ?? '', accounts));
+  const [estimatedAmount, setEstimatedAmount] = useState(false);
   const [status, setStatus] = useState<TransactionStatus>(duplicate ? 'pending' : 'paid');
   const [notes, setNotes] = useState(duplicate?.notes ?? '');
   const [recurrenceFrequency, setRecurrenceFrequency] =
@@ -189,7 +190,7 @@ function EntryForm({ initialType, duplicate, closeGuard, onBack, onDiscard }: { 
   const cleanType = useRef(initialType);
   const [selectionEdited, setSelectionEdited] = useState(false);
   const [formEdited, setFormEdited] = useState(!!duplicate);
-  const dirty = formEdited || selectionEdited || draftChanged([cleanType.current,'',0,isoDateToBr(todayIsoDate()),'paid','single','','monthly','fixed','unlimited','12','10','1'], [type,description,amountInCents,date,status,entryMode,notes,recurrenceFrequency,monthlyTiming,recurrenceEndMode,occurrenceCount,totalInstallments,startingInstallment]);
+  const dirty = estimatedAmount || formEdited || selectionEdited || draftChanged([cleanType.current,'',0,isoDateToBr(todayIsoDate()),'paid','single','','monthly','fixed','unlimited','12','10','1'], [type,description,amountInCents,date,status,entryMode,notes,recurrenceFrequency,monthlyTiming,recurrenceEndMode,occurrenceCount,totalInstallments,startingInstallment]);
   useEffect(() => {
     const guard = () => { if (!dirty) return false; requestDiscard(true, onDiscard); return true; };
     closeGuard.current = guard;
@@ -221,6 +222,7 @@ function EntryForm({ initialType, duplicate, closeGuard, onBack, onDiscard }: { 
     setCategoryId(nextCategoryId);
     setAccountId(nextAccountId);
     setStatus('paid');
+    setEstimatedAmount(false);
     setNotes('');
     setRecurrenceFrequency('monthly');
     setMonthlyTiming('fixed');
@@ -257,6 +259,7 @@ function EntryForm({ initialType, duplicate, closeGuard, onBack, onDiscard }: { 
       categoryId,
       accountId,
       status,
+      ...(estimatedAmount && (status === 'pending' || entryMode !== 'single') ? { estimatedAmount: true as const } : {}),
       notes: notes.trim() || undefined,
     };
 
@@ -382,6 +385,9 @@ function EntryForm({ initialType, duplicate, closeGuard, onBack, onDiscard }: { 
             { id: 'pending', label: type === 'expense' ? 'A pagar' : 'A receber', icon: 'time-outline' },
           ]} />
 
+          {(status === 'pending' || entryMode !== 'single') && <EntryOptions label="Valor informado" value={estimatedAmount ? 'estimated' : 'confirmed'} onChange={value => setEstimatedAmount(value === 'estimated')} options={[
+            { id: 'confirmed', label: 'Confirmado' }, { id: 'estimated', label: 'Estimado' },
+          ]} />}
           {brDateToIso(date) && brDateToIso(date)! > todayIsoDate() && <AppText variant="caption" color="muted">Uma data futura fica pendente até você confirmar o {type === 'expense' ? 'pagamento' : 'recebimento'}.</AppText>}
           <DetailDisclosure title={entryMode === 'single' ? 'Mais opções (repetição e observações)' : entryMode === 'recurring' ? 'Repete · editar opções' : 'Parcelado · editar opções'}>
           <EntryOptions label="Repetição" value={entryMode} onChange={setEntryMode} columns={3} options={[

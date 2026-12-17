@@ -21,6 +21,7 @@ export interface CardInvoice {
   closingDate: string;
   dueDate: string;
   totalInCents: number;
+  estimatedAmount?: true;
   items: CardInvoiceItem[];
 }
 
@@ -93,7 +94,7 @@ export function validateCreditCardPurchases(value: unknown, cards: CreditCard[],
     const consolidated = purchase.consolidatedInvoice;
     if (consolidated !== undefined) {
       if (!consolidated || typeof consolidated !== 'object' || Array.isArray(consolidated) || purchase.installments !== 1 || purchase.anticipations !== undefined ||
-          typeof consolidated.closingDate !== 'string' || typeof consolidated.dueDate !== 'string' || !parseIsoDate(consolidated.closingDate) || !parseIsoDate(consolidated.dueDate) || consolidated.closingDate > consolidated.dueDate || purchase.purchaseDate > consolidated.closingDate ||
+          (consolidated.estimatedAmount !== undefined && consolidated.estimatedAmount !== true) || typeof consolidated.closingDate !== 'string' || typeof consolidated.dueDate !== 'string' || !parseIsoDate(consolidated.closingDate) || !parseIsoDate(consolidated.dueDate) || consolidated.closingDate > consolidated.dueDate || purchase.purchaseDate > consolidated.closingDate ||
           consolidated.closingDate.slice(0, 7) !== consolidated.dueDate.slice(0, 7) && consolidated.closingDate.slice(0, 7) !== previousMonth(consolidated.dueDate)) {
         throw new Error('Fatura consolidada inválida.');
       }
@@ -109,7 +110,7 @@ export function validateCreditCardPurchases(value: unknown, cards: CreditCard[],
     return { id: purchase.id, cardId: purchase.cardId, categoryId: purchase.categoryId,
       description: purchase.description, amountInCents: purchase.amountInCents, purchaseDate: purchase.purchaseDate,
       installments: purchase.installments, createdAt: purchase.createdAt, updatedAt: purchase.updatedAt,
-      ...(consolidated !== undefined ? { consolidatedInvoice: { closingDate: consolidated.closingDate, dueDate: consolidated.dueDate } } : {}),
+      ...(consolidated !== undefined ? { consolidatedInvoice: { closingDate: consolidated.closingDate, dueDate: consolidated.dueDate, ...(consolidated.estimatedAmount ? { estimatedAmount: true as const } : {}) } } : {}),
       ...(purchase.anticipations !== undefined ? { anticipations: validateAnticipations(purchase.anticipations, card, purchase) } : {}) };
   });
   ensureExclusiveInvoiceMonths(cards, validated);
@@ -144,13 +145,14 @@ function ensureExclusiveInvoiceMonths(cards: CreditCard[], purchases: CreditCard
 }
 
 /** Registro consolidado reutiliza a infraestrutura de faturas e pagamentos, mas não é uma compra categorizada. */
-export function createConsolidatedInvoice(card: CreditCard, month: string, amountInCents: number, id: string, now: string, today: string, existing?: CreditCardPurchase): CreditCardPurchase {
+export function createConsolidatedInvoice(card: CreditCard, month: string, amountInCents: number, id: string, now: string, today: string, existing?: CreditCardPurchase, estimated = !!existing?.consolidatedInvoice?.estimatedAmount): CreditCardPurchase {
   if (!parseIsoDate(today) || !Number.isSafeInteger(amountInCents) || amountInCents <= 0) throw new Error('Informe um valor de fatura positivo e válido.');
   const dates = invoiceDatesForMonth(card, month);
   if (existing && (!existing.consolidatedInvoice || existing.cardId !== card.id || existing.consolidatedInvoice.dueDate.slice(0,7) !== month)) throw new Error('Edite a fatura no mês original.');
+  const originalDates = existing?.consolidatedInvoice ?? dates;
   return { id: existing?.id ?? id, cardId: card.id, categoryId: existing?.categoryId ?? 'category-other', description: existing?.description ?? `Fatura ${month}`,
     amountInCents, purchaseDate: existing?.purchaseDate ?? (today < dates.closingDate ? today : dates.closingDate), installments: 1,
-    consolidatedInvoice: existing?.consolidatedInvoice ?? dates, createdAt: existing?.createdAt ?? now, updatedAt: now };
+    consolidatedInvoice: { closingDate: originalDates.closingDate, dueDate: originalDates.dueDate, ...(estimated ? { estimatedAmount: true as const } : {}) }, createdAt: existing?.createdAt ?? now, updatedAt: now };
 }
 
 export type CreditCardPurchaseOperation = { type: 'save'; draft: CreditCardPurchase } | { type: 'delete'; id: string }

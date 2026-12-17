@@ -17,7 +17,7 @@ export interface CreditCardPurchase {
   installments: number;
   anticipations?: CreditCardAnticipation[];
   /** Total consolidado de um ciclo, sem detalhamento de compras; datas históricas fixas. */
-  consolidatedInvoice?: { closingDate: string; dueDate: string };
+  consolidatedInvoice?: { closingDate: string; dueDate: string; estimatedAmount?: true };
   createdAt: string;
   updatedAt: string;
 }

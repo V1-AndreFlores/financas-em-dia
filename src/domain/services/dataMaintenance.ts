@@ -3,7 +3,8 @@ import type { AppSnapshot, LocalRecoveryBackup } from '../entities/AppSnapshot';
 /** Exclui todas as ocorrências e ajustes de saldo, mantendo os saldos iniciais e os cadastros. */
 export function clearFinancialTransactions(snapshot: AppSnapshot): AppSnapshot {
   const { goals: _goals, budgets: _budgets, incomeRecords: _income, debts: _debts, creditCardPurchases: _purchases, creditCardPayments: _payments, ...remaining } = snapshot;
-  return { ...remaining, accounts: remaining.accounts.map(({ balanceAdjustments: _adjustments, ...account }) => account), transactions: [] };
+  const cards = remaining.creditCards?.map(({ plannedPayments: _plans, ...card }) => card);
+  return { ...remaining, ...(cards ? {creditCards: cards} : {}), accounts: remaining.accounts.map(({ balanceAdjustments: _adjustments, ...account }) => account), transactions: [] };
 }
 
 export function createRecoveryBackup(snapshot: AppSnapshot): LocalRecoveryBackup {
