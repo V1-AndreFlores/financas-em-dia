@@ -16,7 +16,7 @@ const percent = (ratio: number) => `${(ratio * 100).toLocaleString('pt-BR', { ma
 const aggregate = '__aggregate__';
 
 export function DashboardExpenses({ data, cycleStart, today, hidden }: { data: PlanningData; cycleStart: string; today: string; hidden: boolean }) {
-  const { theme, resolvedMode } = useAppTheme();
+  const { theme } = useAppTheme();
   const { fontScale } = useWindowDimensions();
   const [mode, setMode] = useState<ReportMode>('forecast');
   const [detail, setDetail] = useState(false);
@@ -31,7 +31,7 @@ export function DashboardExpenses({ data, cycleStart, today, hidden }: { data: P
   }, [data, cycleStart, today, hidden]);
   const view = useMemo(() => report ? dashboardExpenseView(data.categories, report.paidCategoryDetails, report.pendingCategoryDetails, mode, detail, group, leaf) : null,
     [data.categories, report, mode, detail, group, leaf]);
-  const palette = resolvedMode === 'dark' ? ['#53C2F1', '#61D9A4', '#F0C575', '#BDACFF', '#FF8585', '#AEC0D0'] : ['#17628F', '#196443', '#A36A13', '#7354B5', '#B13440', '#526577'];
+  const palette = theme.visual.categoryChart;
   const chart = view?.chart;
   const selected = view?.selected;
   const amount = formatCurrency(selected?.amount ?? chart?.total ?? 0);

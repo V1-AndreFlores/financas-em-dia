@@ -8,12 +8,12 @@ import { AppCard } from './AppCard';
 import { AppText } from './AppText';
 import { FinancialPeriodNavigator } from './FinancialPeriodNavigator';
 import { MoneyValue } from './MoneyValue';
+import { BrandMark } from './BrandMark';
 
 export function HomeHeading({ title = 'Sua visão financeira' }: { title?: string }) {
-  const { theme } = useAppTheme();
   return <View style={styles.heading}>
     <View style={styles.brand}>
-      <Ionicons name="stats-chart" size={26} color={theme.colors.primary}/>
+      <BrandMark />
       <AppText style={styles.brandTitle}>Finanças em Dia</AppText>
     </View>
     <FinancialPeriodNavigator title={title} />
@@ -24,14 +24,13 @@ export function HomeBalanceCard({ balance, today, partial, hidden, onToggle, pro
   balance: number; today: string; partial: number; hidden: boolean; onToggle: () => void;
   projected: number; projectedDate: string; projectedPartial: boolean; projectedEstimated?: boolean; pendingIncome: number; pendingExpenses: number;
 }) {
-  const { theme, resolvedMode } = useAppTheme();
+  const { theme } = useAppTheme();
   const { width, fontScale } = useWindowDimensions();
-  const dark = resolvedMode === 'dark';
   const narrow = width / Math.max(1, fontScale) < 320;
   return <AppCard emphasis style={styles.balanceCard}>
     <View pointerEvents="none" accessible={false} importantForAccessibility="no-hide-descendants" style={styles.decoration}>
-      <LinearGradient colors={dark ? ['#21609B', '#163550', '#12253700'] : ['#9BC8E8', '#D6E8F6', '#D6E8F600']} style={[styles.wave, {top: -41, right: -98, transform: [{rotate: '-32deg'}]}]}/>
-      <LinearGradient colors={dark ? ['#266DA5', '#153550', '#17354E00'] : ['#B9DDF3', '#D6E8F6', '#D6E8F600']} style={[styles.wave, {top: 3, right: -116, transform: [{rotate: '-32deg'}]}]}/>
+      <LinearGradient colors={theme.visual.heroWave} style={[styles.arc, styles.outerArc]}/>
+      <LinearGradient colors={theme.visual.heroWaveAccent} style={[styles.arc, styles.innerArc]}/>
     </View>
     <View style={styles.balanceHeader}>
       <Ionicons name="wallet-outline" size={22} color={theme.colors.primary} accessible={false}/>
@@ -50,9 +49,9 @@ export function HomeBalanceCard({ balance, today, partial, hidden, onToggle, pro
     </View>
     <View style={[styles.metrics, narrow && {flexDirection: 'column'}]}>
       {([
-        {label: 'A receber no período', value: pendingIncome, icon: 'arrow-up', color: theme.colors.income, bg: dark ? '#1C3D36' : '#D9EFE3'},
-        {label: 'A pagar no período', value: pendingExpenses, icon: 'arrow-down', color: theme.colors.expense, bg: dark ? '#422B33' : '#F8E1E3'},
-      ] as const).map(item => <View key={item.label} style={[styles.metric, {backgroundColor: theme.colors.surfaceSecondary, borderColor: theme.colors.border}]}>
+        {label: 'A receber no período', value: pendingIncome, icon: 'arrow-up', color: theme.colors.income, bg: theme.visual.incomeSurface},
+        {label: 'A pagar no período', value: pendingExpenses, icon: 'arrow-down', color: theme.colors.expense, bg: theme.visual.expenseSurface},
+      ] as const).map(item => <View key={item.label} style={[styles.metric, {backgroundColor: theme.colors.surface, borderColor: theme.colors.border}]}>
         <View style={styles.metricText}>
           <View style={styles.metricHeading}>
             <View style={[styles.metricIcon, {backgroundColor: item.bg}]}><Ionicons name={item.icon} color={item.color} size={18}/></View>
@@ -71,7 +70,9 @@ const styles = StyleSheet.create({
   brandTitle: { fontSize: 18, lineHeight: 24, fontWeight: '700', flexShrink: 1 },
   balanceCard: { padding: 12, gap: 0, marginBottom: 10, overflow: 'hidden' },
   decoration: { position: "absolute", top: 0, left: 0, right: 0, bottom: 0, overflow: 'hidden' },
-  wave: { position: 'absolute', width: 278, height: 104, borderRadius: 58 },
+  arc: { position: 'absolute', overflow: 'hidden' },
+  outerArc: { width: 198, height: 198, borderRadius: 99, top: -71, right: -55, transform: [{scaleY: 174 / 198}] },
+  innerArc: { width: 176, height: 176, borderRadius: 88, top: -55, right: -58, transform: [{scaleY: 142 / 176}] },
   balanceHeader: { flexDirection: 'row', alignItems: 'center', gap: 5 },
   balanceLabel: { fontSize: 15, lineHeight: 20, flex: 1, minWidth: 0 },
   balanceValue: { fontSize: 34, lineHeight: 42 },

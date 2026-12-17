@@ -42,7 +42,7 @@ export function FinancialRiskCard({ alert, hidden, canOpen, onOpen }: {
   const close = () => { setExpanded(false); setLimit(15); };
   return <AppCard style={styles.card}>
     <View style={styles.heading}>
-      <Ionicons accessible={false} name={hidden ? 'warning-outline' : alternative && !needsCredit ? 'information-circle-outline' : alternative || !critical ? 'warning-outline' : 'alert-circle-outline'} size={24} color={hidden ? theme.colors.muted : tint} />
+      <Ionicons accessible={false} name={hidden ? 'warning-outline' : alternative && !needsCredit ? 'information-circle-outline' : alternative || !critical ? 'warning-outline' : 'alert-circle-outline'} size={22} color={hidden ? theme.colors.muted : tint} />
       <AppText variant="subtitle" accessibilityRole="header" style={styles.title}>{hidden ? 'Alerta financeiro' : title}</AppText>
     </View>
     <AppText>{hidden ? 'Mostre os valores para consultar a previsão financeira.' : message}</AppText>
@@ -117,8 +117,8 @@ function RiskMetric({label,value}:{label:string;value:number}) {
 }
 const styles = StyleSheet.create({
   card: {padding:12, gap:8, marginBottom:10},
-  heading: {flexDirection:'row', alignItems:'center', gap:8},
-  title: {flex:1, minWidth:0, fontWeight:'600'},
+  heading: {flexDirection:'row', alignItems:'center', gap:6},
+  title: {flex:1, minWidth:0, fontSize:17, lineHeight:22, fontWeight:'700'},
   metrics: {gap:4},
   accountDetail: {gap:4,paddingTop:7,borderTopWidth:StyleSheet.hairlineWidth},
   alternative: {padding:12,borderRadius:12,borderWidth:1,gap:7},

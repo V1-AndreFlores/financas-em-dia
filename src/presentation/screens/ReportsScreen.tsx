@@ -23,7 +23,7 @@ const reportMenu: readonly ModuleItem<ReportPage>[] = [
   { id: 'pdf', title: 'Extrato em PDF', icon: 'document-text-outline', description: 'Consulte e exporte seus registros' },
 ];
 const planningMenu: readonly ModuleItem<ReportPage>[] = [
-  { id: 'housing', title: 'Minha casa própria', icon: 'home-outline', description: 'Minha Casa, Minha Vida e saúde financeira' },
+  { id: 'housing', tone: 'brand', title: 'Minha casa própria', icon: 'home-outline', description: 'Minha Casa, Minha Vida e saúde financeira' },
 ];
 
 export function ReportsScreen({ route, navigation }: BottomTabScreenProps<RootTabParamList, 'Relatorios'>) {

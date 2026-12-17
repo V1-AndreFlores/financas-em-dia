@@ -13,6 +13,7 @@ export interface ModuleItem<T extends string> {
   title: string;
   icon: IconName;
   description?: string;
+  tone?: 'brand';
 }
 
 export function useModulePage<T extends string>(beforeClose?: RefObject<(() => boolean) | null>) {
@@ -34,10 +35,10 @@ export function ModuleMenu<T extends string>({ title, items, onSelect }: { title
   const { theme } = useAppTheme();
   return <View style={styles.group}>
     <AppText accessibilityRole="header" variant="subtitle">{title}</AppText>
-    <AppCard style={{ paddingVertical: 0, paddingHorizontal: 12 }}>
+    <AppCard style={{ paddingVertical: 0, paddingHorizontal: 10 }}>
       {items.map((item, index) => <Pressable key={item.id} accessibilityRole="button" accessibilityLabel={item.title} onPress={() => onSelect(item.id)}
         style={({ pressed }) => [styles.row, { opacity: pressed ? 0.65 : 1, borderTopWidth: index ? 1 : 0, borderTopColor: theme.colors.border }]}>
-        <View style={[styles.icon, { backgroundColor: theme.colors.accentSurface }]}><Ionicons name={item.icon} size={23} color={theme.colors.primary} /></View>
+        <View style={[styles.icon, { backgroundColor: item.tone === 'brand' ? theme.visual.secondarySurface : theme.colors.accentSurface }]}><Ionicons name={item.icon} size={22} color={item.tone === 'brand' ? theme.colors.secondary : theme.colors.primary} /></View>
         {item.description ? <View style={styles.itemCopy}><AppText style={{fontWeight:'600'}}>{item.title}</AppText><AppText variant="caption" color="muted">{item.description}</AppText></View> : <AppText style={styles.label}>{item.title}</AppText>}
         <Ionicons accessible={false} name="chevron-forward" size={20} color={theme.colors.muted} />
       </Pressable>)}
@@ -68,10 +69,10 @@ export function DetailDisclosure({ title, children, initiallyExpanded = false }:
 
 const styles = StyleSheet.create({
   group: { gap: 8, marginBottom: 16 },
-  row: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 60, paddingVertical: 8 },
-  icon: { width: 40, height: 40, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
+  row: { flexDirection: 'row', alignItems: 'center', gap: 9, minHeight: 60, paddingVertical: 8 },
+  icon: { width: 36, height: 36, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
   itemCopy: { flex: 1, minWidth: 0, gap: 2 },
-  label: { flex: 1, fontWeight: '600' },
+  label: { flex: 1, minWidth: 0, fontWeight: '600' },
   back: { minHeight: 48, flexDirection: 'row', alignItems: 'center', gap: 6 },
   disclosure: { minHeight: 52, flexDirection: 'row', alignItems: 'center', gap: 8, padding: 12, borderRadius: designTokens.radius.md, borderWidth: 1 },
 });

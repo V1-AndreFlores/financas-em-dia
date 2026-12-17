@@ -53,8 +53,8 @@ const preferencesMenu: readonly ModuleItem<SettingsPage>[] = [
 ];
 const legacyIncomeMenu: ModuleItem<SettingsPage> = { id: 'income', title: 'Histórico de receitas detalhadas', icon: 'document-text-outline' };
 const securityMenu: readonly ModuleItem<SettingsPage>[] = [
-  { id: 'security', title: 'Proteção do aplicativo', icon: 'lock-closed-outline' },
-  { id: 'backup', title: 'Backup e restauração', icon: 'shield-checkmark-outline' },
+  { id: 'security', tone: 'brand', title: 'Proteção do aplicativo', icon: 'lock-closed-outline' },
+  { id: 'backup', tone: 'brand', title: 'Backup e restauração', icon: 'shield-checkmark-outline' },
 ];
 
 export function SettingsScreen({ route, navigation }: BottomTabScreenProps<RootTabParamList, 'Ajustes'>) {

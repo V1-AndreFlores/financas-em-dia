@@ -1,6 +1,6 @@
 # Finanças em Dia
 
-Versão declarada: **1.1.6**. Linha de desenvolvimento: UX10M26 (candidata à validação integrada e ao APK Preview). Os patches UX10M20–UX10M26 devem ser aplicados em sequência. Não publicar sem validar a preservação de dados, a recuperação por backup externo e a atualização via Google Play com dados fictícios. Não houve alteração de versionName/versionCode nesta etapa.
+Versão declarada: **1.1.6**. Linha de desenvolvimento: UX10M29 (arcos envolventes no cartão de saldo, candidato à validação no APK Preview). Os patches UX10M20–UX10M29 devem ser aplicados em sequência. Não publicar sem validar a preservação de dados, a recuperação por backup externo e a atualização via Google Play com dados fictícios. Não houve alteração de versionName/versionCode nesta etapa.
 
 Aplicativo mobile e Web, offline-first, para controle financeiro pessoal, em português do Brasil. React Native, Expo SDK 57 e TypeScript, Redux Toolkit, React Navigation, AsyncStorage na Web e SQLite no ambiente nativo.
 

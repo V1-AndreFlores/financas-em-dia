@@ -5,7 +5,7 @@ const ts = require('typescript');
 require.extensions['.ts'] = (module, filename) => module._compile(ts.transpileModule(fs.readFileSync(filename, 'utf8'), {
   compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
 }).outputText, filename);
-const { homeFlowAxis, homePeriodLabel, homeFlowInlineLabels, homeHeadingInline, compactCycleLabel, cycleHeadingInline } = require('../src/presentation/models/homeOverview');
+const { homeFlowAxis, homePeriodLabel, homeFlowInlineLabels, homeHeadingInline, compactCycleLabel, cycleControlWidth, cycleHeadingInline } = require('../src/presentation/models/homeOverview');
 const { getFinancialPeriod } = require('../src/shared/utils/financialPeriod');
 
 test('UX10 dashboard: mês completo é compacto, ciclo personalizado preserva as datas e ano bissexto', () => {
@@ -70,8 +70,25 @@ test('UX10M: seletor compartilhado abrevia meses completos, preserva ciclos cust
   assert.equal(compactCycleLabel(month), 'Dez. 2026');
   assert.equal(compactCycleLabel(custom), custom.label);
   assert.equal(compactCycleLabel(getFinancialPeriod(new Date(2028, 1, 29), 1)), 'Fev. 2028');
-  assert.equal(cycleHeadingInline(328, 1.2, month), true);
-  assert.equal(cycleHeadingInline(260, 1, month), false);
-  assert.equal(cycleHeadingInline(328, 1.6, month), false);
-  assert.equal(cycleHeadingInline(800, 1, custom), false);
+  assert.equal(cycleHeadingInline(336, 1.2, month, 'Registros'), true);
+  assert.equal(cycleHeadingInline(260, 1, month, 'Registros'), false);
+  assert.equal(cycleHeadingInline(328, 1.6, month, 'Registros'), false);
+  assert.equal(cycleHeadingInline(800, 1, custom, 'Registros'), false);
+});
+
+test('UX10M27: título longo vence a disputa de espaço sem reduzir fonte ou ocultar período', () => {
+  const month = getFinancialPeriod(new Date(2026, 11, 17), 1);
+  const custom = getFinancialPeriod(new Date(2026, 11, 17), 15);
+  const title = 'Sua visão financeira';
+  assert.ok(cycleControlWidth(1.6, month) > cycleControlWidth(1, month));
+  assert.ok(cycleControlWidth(1, month) >= 2 * 44 + 74);
+  for (const width of [296, 336, 361]) {
+    assert.equal(cycleHeadingInline(width, 1, month, title), false);
+  }
+  assert.equal(cycleHeadingInline(336, 1, month, 'Registros'), true);
+  assert.equal(cycleHeadingInline(480, 1, month, title), true);
+  assert.equal(cycleHeadingInline(480, 1.5, month, title), false);
+  assert.equal(cycleHeadingInline(800, 1, custom, title), false);
+  assert.equal(cycleHeadingInline(NaN, 1, month, title), false);
+  assert.equal(cycleHeadingInline(480, 0, month, title), false);
 });

@@ -4,13 +4,15 @@ import {
   Platform,
   StyleSheet,
   View,
+  useWindowDimensions,
   type ScrollViewProps,
   type ViewStyle,
 } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { KeyboardAwareScrollView } from './KeyboardAwareScrollView';
 import { useAppTheme } from '../theme/AppThemeProvider';
+import { screenHorizontalPadding } from '../theme/designTokens';
 
 interface AppScreenProps extends PropsWithChildren {
   scrollable?: boolean;
@@ -27,11 +29,14 @@ export function AppScreen({
   footer,
 }: AppScreenProps) {
   const { theme } = useAppTheme();
+  const { width } = useWindowDimensions();
+  const { left, right } = useSafeAreaInsets();
+  const paddingHorizontal = screenHorizontalPadding(width - left - right);
 
   const contentStyle = [
     styles.content,
     {
-      paddingHorizontal: theme.spacing.md,
+      paddingHorizontal,
       paddingBottom: theme.spacing.xl,
     },
     contentContainerStyle,
@@ -63,7 +68,7 @@ export function AppScreen({
         ) : (
           <View style={contentStyle}>{children}</View>
         )}
-        {footer != null && <View style={{paddingHorizontal: theme.spacing.md, paddingVertical: 8, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: theme.colors.border, backgroundColor: theme.colors.surface}}>{footer}</View>}
+        {footer != null && <View style={{paddingHorizontal, paddingVertical: 8, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: theme.colors.border, backgroundColor: theme.colors.surface}}>{footer}</View>}
       </KeyboardAvoidingView>
     </SafeAreaView>
   );

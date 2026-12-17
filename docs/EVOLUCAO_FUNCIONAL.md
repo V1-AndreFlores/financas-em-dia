@@ -752,3 +752,21 @@ Grupos principais em cartões compactos expansíveis, filhos em linhas com divis
 - Faturas sem conta específica e parcelas diretas sem vínculo usam a conta principal na data da previsão. Vínculo explícito prevalece; se estiver indisponível não é substituído automaticamente. Consignados continuam fora do caixa. Datas, saldo efetivo, totais consolidados e histórico de pagamentos são preservados.
 - Alertas mantêm o horizonte de 30 dias e indicam recursos próprios e limite disponível na data. Uma alternativa simula somente a cobertura da diferença em outra conta, respeita todos os compromissos atribuídos até o fim do horizonte, prioriza saldo próprio e distingue crédito, inclusive quando o uso adicional ocorre em data posterior. Não soma limites como se fossem compartilhados nem transfere, reatribui ou paga automaticamente. Dados parciais, compromissos sem conta, falta consolidada ou múltiplas faltas locais impedem sugestão de cobertura individual.
 - Próximos vencimentos, Registros, detalhes de fatura e relatório de acompanhamento apresentam a conta prevista, indicando quando vem da preferência principal. Valores ocultos não revelam novos valores ou contas no alerta. Conta realmente utilizada continua sendo confirmada no registro de pagamento. Sem versão, schema, dependência ou build Expo novos.
+
+## UX10M27 — identidade visual azul e verde
+
+- Temas claro e escuro seguem a combinação aprovada, com cores centralizadas e contraste verificado: azul para navegação/ações, verde complementar da marca, verde semântico para receitas, vermelho para despesas e âmbar para atenção. Splash e arquivos de imagem originais permanecem intactos. Marca interna de três barras em dois tons; gradientes controlados nos blocos de destaque e ações principais, sem pintar todas as superfícies.
+- Botão Adicionar mantém posição, diâmetro de 56dp e área de toque de 60dp. O gradiente azul/verde possui glifo explícito branco no claro e azul-marinho no escuro, independente do estado selecionado; seleção modifica o gradiente e acrescenta contorno interno de alto contraste, sem alterar dimensões. Demais itens ativos usam ícone verde da marca e rótulo azul. As cores dos gráficos são centralizadas, preservando as cores personalizadas de categorias já cadastradas.
+- Títulos e margens compactas reaproveitam a largura disponível. Seletor de período considera o comprimento do título, a largura útil medida e a escala da fonte; quebra o conjunto em duas linhas quando necessário, sem truncar texto ou desativar fontes ampliadas. Ciclos personalizados mantêm datas completas. Adicionar empilha os atalhos em telas insuficientes/fonte ampliada, e os menus reservam mais espaço ao texto. Títulos extensos ainda podem ocupar várias linhas naturalmente em telas estreitas.
+- Somente apresentação e documentação. Não altera domínio financeiro, dados, migrações, backup, versão, dependências, permissões ou navegação funcional.
+
+## UX10M28 — refinamento visual dos cartões
+
+- Duas ondas arredondadas do cartão de saldo recebem gradientes distintos e mais opacos nos temas claro e escuro, preservando o fundo, a geometria e o conteúdo do cartão.
+- Nova despesa utiliza degradê vermelho semântico com a mesma transição para a superfície de Nova receita; as demais ações mantêm sua aparência.
+- Ajuste restrito à apresentação e aos tokens de cor, sem alteração de dados, domínio, navegação, versão ou dependências.
+
+## UX10M29 — arcos envolventes no cartão de saldo
+
+- Substituição das duas formas diagonais por dois arcos elípticos sobrepostos, recortados pelo canto superior direito do cartão, conforme a opção 1 aprovada para os temas claro e escuro.
+- Mantidos os gradientes e cores da UX10M28, o ícone de visualização alinhado à direita, sua área de toque e comportamento, conteúdo, dimensões e demais elementos do layout. Sem mudanças em dados, dependências, versão, splash ou outros componentes.

@@ -16,15 +16,14 @@ interface MonthlyFlowChartProps {
 }
 
 export function MonthlyFlowChart({ income, expenses, hidden = false }: MonthlyFlowChartProps) {
-  const { theme, resolvedMode } = useAppTheme();
+  const { theme } = useAppTheme();
   const { fontScale } = useWindowDimensions();
   const [plotWidth, setPlotWidth] = useState(0);
   const result = income - expenses;
-  const dark = resolvedMode === 'dark';
   const colors = {
-    income: dark ? ['#50E6AE', '#159C69'] as const : ['#3CB88B', '#196443'] as const,
-    expense: dark ? ['#FF8585', '#D63F4C'] as const : ['#F0777D', '#B13440'] as const,
-    result: dark ? ['#55C4F5', '#2869CA'] as const : ['#4AA8D8', '#17628F'] as const,
+    income: theme.visual.incomeChart,
+    expense: theme.visual.expenseChart,
+    result: theme.visual.resultChart,
   };
   const columns = [
     { label: 'Receitas', value: income, colors: colors.income, text: theme.colors.income },

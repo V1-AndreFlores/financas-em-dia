@@ -165,3 +165,113 @@ test('UX10L2: seletor mantém opções elegíveis, busca sem acento, ordem zero,
   assert.equal(categoryChoiceRows(options,'farmacia',null).byId.get('root'),root);
   assert.deepEqual(options,[root,a,b,all,other,orphan]);
 });
+
+test('UX10M27: glifo e contorno da ação Adicionar contrastam nos estados normal e selecionado', () => {
+  for (const [mode, colors] of [['light', lightColors], ['dark', darkColors]]) {
+    const palette = visualPalettes[mode];
+    const expected = mode === 'light' ? '#FFFFFF' : '#0A2734';
+    assert.equal(palette.addGlyph, expected);
+    assert.notDeepEqual(palette.addSelectedGradient, palette.actionGradient);
+    for (const gradient of [palette.actionGradient, palette.addSelectedGradient]) {
+      const channels = h => h.slice(1).match(/../g).map(x => parseInt(x, 16));
+      const [a, b] = gradient.map(channels);
+      for (let n = 0; n <= 20; n++) {
+        const bg = '#' + a.map((v, i) => Math.round(v + (b[i] - v) * n / 20).toString(16).padStart(2, '0')).join('');
+        assert.ok(contrast(palette.addGlyph, bg) >= 4.5, mode + ':' + bg);
+        assert.ok(contrast(bg, colors.surface) >= 3, mode + ': action/surface');
+      }
+    }
+    assert.ok(contrast(colors.secondary, colors.surface) >= 4.5);
+    assert.ok(contrast(colors.secondary, palette.secondarySurface) >= 4.5);
+  }
+});
+
+test('UX10M27: fundos das ações de entrada e cartões preservam cores semânticas', () => {
+  for (const [mode, colors] of [['light', lightColors], ['dark', darkColors]]) {
+    const palette = visualPalettes[mode];
+    for (const bg of [...palette.blueFeature, ...palette.greenFeature, ...palette.redFeature]) {
+      assert.ok(contrast(colors.text, bg) >= 4.5);
+      assert.ok(contrast(colors.muted, bg) >= 4.5);
+    }
+    assert.ok(contrast(colors.income, palette.incomeSurface) >= 4.5);
+    assert.ok(contrast(colors.expense, palette.expenseSurface) >= 4.5);
+    assert.equal(palette.categoryChart[0], colors.primary);
+    assert.equal(palette.categoryChart[1], colors.secondary);
+  }
+});
+
+test('UX10M27: margens compactas ganham espaço em telas estreitas mantendo tipografia e alvos', () => {
+  const { screenHorizontalPadding } = require('../src/presentation/theme/designTokens');
+  const { entryOptionColumns, addTabVisual } = require('../src/presentation/models/entryPresentation');
+  assert.equal(screenHorizontalPadding(320), 12);
+  assert.equal(screenHorizontalPadding(360), 12);
+  assert.equal(screenHorizontalPadding(400), 16);
+  assert.equal(screenHorizontalPadding(NaN), 16);
+  assert.equal(entryOptionColumns(360 - 2 * screenHorizontalPadding(360), 1, 2, 152), 2);
+  assert.equal(entryOptionColumns(320 - 2 * screenHorizontalPadding(320), 1, 2, 152), 1);
+  assert.equal(entryOptionColumns(360 - 2 * screenHorizontalPadding(360), 1.5, 2, 152), 1);
+  assert.equal(addTabVisual.diameter, 56);
+  assert.equal(addTabVisual.touchSize, 60);
+  assert.ok(designTokens.typography.body.fontSize >= 15);
+  assert.ok(designTokens.typography.caption.fontSize >= 13);
+});
+
+test('UX10M28: duas ondas decorativas sobrepostas preservam contraste do cartão de saldo', () => {
+  const channels = hex => hex.slice(1, 7).match(/../g).map(x => parseInt(x, 16));
+  const composite = (base, overlay) => {
+    const alpha = parseInt(overlay.slice(7), 16) / 255;
+    return '#' + channels(overlay).map((v, i) =>
+      Math.round(v * alpha + channels(base)[i] * (1 - alpha)).toString(16).padStart(2, '0')
+    ).join('');
+  };
+  const samples = gradient => gradient.slice(0, -1).flatMap((start, index) => {
+    const a = start.slice(1).match(/../g).map(x => parseInt(x, 16));
+    const b = gradient[index + 1].slice(1).match(/../g).map(x => parseInt(x, 16));
+    return Array.from({ length: 8 }, (_, step) => '#' + a.map((v, i) =>
+      Math.round(v + (b[i] - v) * step / 8).toString(16).padStart(2, '0')
+    ).join(''));
+  }).concat(gradient.at(-1));
+  for (const [mode, colors] of [['light', lightColors], ['dark', darkColors]]) {
+    const { heroGradient, heroWave, heroWaveAccent } = visualPalettes[mode];
+    const outer = ['#00000000', ...samples(heroWave)];
+    const inner = ['#00000000', ...samples(heroWaveAccent)];
+    for (const base of samples(heroGradient)) {
+      for (const first of outer) for (const second of inner) {
+        const bg = composite(composite(base, first), second);
+        for (const text of ['text', 'muted', 'primary', 'income', 'expense', 'warning']) {
+          assert.ok(contrast(colors[text], bg) >= 4.5, mode + ':' + text + '/' + bg);
+        }
+      }
+    }
+  }
+});
+
+test('UX10M28: despesas e receitas têm degradês semânticos e ondas distintas', () => {
+  const rgb = hex => hex.slice(1, 7).match(/../g).map(x => parseInt(x, 16));
+  for (const mode of ['light', 'dark']) {
+    const { redFeature, greenFeature, blueFeature, heroWave, heroWaveAccent } = visualPalettes[mode];
+    assert.notDeepEqual(redFeature, blueFeature);
+    assert.notDeepEqual(redFeature, greenFeature);
+    assert.equal(redFeature.at(-1), greenFeature.at(-1));
+    const [r, g, b] = rgb(redFeature[0]);
+    assert.ok(r > g && r > b, mode + ': despesa');
+    const [red, green, blue] = rgb(greenFeature[0]);
+    assert.ok(green > red && green > blue, mode + ': receita');
+    assert.notDeepEqual(heroWave, heroWaveAccent);
+    for (const stop of [...heroWave, ...heroWaveAccent]) {
+      assert.ok(parseInt(stop.slice(7), 16) >= 0xA0, mode + ': onda pouco visível');
+    }
+  }
+});
+
+test('UX10M29: arcos decorativos preservam o controle de privacidade à direita', () => {
+  const ui = fs.readFileSync(require.resolve('../src/presentation/components/HomeOverview.tsx'), 'utf8');
+  assert.match(ui, /<View pointerEvents="none" accessible=\{false\} importantForAccessibility="no-hide-descendants" style=\{styles\.decoration\}>/);
+  assert.match(ui, /colors=\{theme\.visual\.heroWave\} style=\{\[styles\.arc, styles\.outerArc\]\}/);
+  assert.match(ui, /colors=\{theme\.visual\.heroWaveAccent\} style=\{\[styles\.arc, styles\.innerArc\]\}/);
+  assert.match(ui, /outerArc: \{[^}]*width: 198, height: 198, borderRadius: 99,[^}]*scaleY: 174 \/ 198/);
+  assert.match(ui, /innerArc: \{[^}]*width: 176, height: 176, borderRadius: 88,[^}]*scaleY: 142 \/ 176/);
+  assert.match(ui, /balanceLabel: \{[^}]*flex: 1, minWidth: 0/);
+  assert.match(ui, /<Pressable[^>]*onPress=\{onToggle\} style=\{styles\.eye\}>/);
+  assert.match(ui, /eye: \{ minWidth: 44, minHeight: 44,/);
+});

@@ -54,10 +54,10 @@ export function ReportTrend({ groups, series }: { groups: readonly ChartGroup[];
 }
 
 export function CategoryRing({ rows, categories=[] }: { rows: readonly CategoryAmount[]; categories?: readonly Category[] }) {
-  const { theme, resolvedMode } = useAppTheme();
+  const { theme } = useAppTheme();
   const data = categoryChart(rows);
   if (!data.total) return <AppText variant="caption" color="muted">Sem despesas neste período.</AppText>;
-  const palette = resolvedMode === 'dark' ? ['#53C2F1', '#61D9A4', '#F0C575', '#BDACFF', '#FF8585', '#AEC0D0'] : ['#17628F', '#196443', '#A36A13', '#7354B5', '#B13440', '#526577'];
+  const palette = theme.visual.categoryChart;
   const colors = data.rows.map(row=>categories.find(c=>c.id===row.id)?.color??palette[row.key]);
   const samples = ringSamples(data.rows.map(row => row.amount));
   return <View style={{ gap: 10 }}>

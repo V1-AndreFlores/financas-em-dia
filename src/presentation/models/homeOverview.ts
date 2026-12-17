@@ -29,10 +29,17 @@ export function compactCycleLabel(period: FinancialPeriod): string {
   return `${month.charAt(0).toUpperCase()}${month.slice(1)}. ${start.getFullYear()}`;
 }
 
-/** Width is the available content width, not the device width. Longer titles may wrap. */
-export function cycleHeadingInline(width: number, fontScale: number, period: FinancialPeriod): boolean {
+/** Reserve room for both 44dp arrows and the complete month label at the user's font scale. */
+export function cycleControlWidth(fontScale: number, period: FinancialPeriod): number {
+  const scale = Number.isFinite(fontScale) ? Math.max(1, fontScale) : 1;
+  return Math.ceil(90 + 12 + Math.max(74, compactCycleLabel(period).length * 8) * scale);
+}
+
+/** Width is the measured content width. Stack rather than squeezing a long title. */
+export function cycleHeadingInline(width: number, fontScale: number, period: FinancialPeriod, title: string): boolean {
+  const titleWidth = Math.ceil(title.length * 12 * Math.max(1, fontScale));
   return Number.isFinite(width) && Number.isFinite(fontScale) && fontScale > 0 &&
-    width >= 90 + 185 * Math.max(1, fontScale) && homePeriodLabel(period) !== period.label;
+    width >= titleWidth + 8 + cycleControlWidth(fontScale, period) && homePeriodLabel(period) !== period.label;
 }
 
 /** Presentation-only axis in cents. All bars share the same signed, linear scale. */

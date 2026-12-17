@@ -1,7 +1,8 @@
 import { NavigationContainer, DarkTheme, DefaultTheme } from '@react-navigation/native';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import { Ionicons } from '@expo/vector-icons';
-import { View, useWindowDimensions } from 'react-native';
+import { StyleSheet, View, useWindowDimensions } from 'react-native';
+import { LinearGradient } from 'expo-linear-gradient';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { AddTransactionScreen } from '../../presentation/screens/AddTransactionScreen';
@@ -78,13 +79,23 @@ export function AppNavigator() {
             elevation: 0,
           },
           tabBarIcon: ({ color, size, focused }) => (
-            <View style={{ width: route.name === 'Adicionar' ? addTabVisual.diameter : 36, height: route.name === 'Adicionar' ? addTabVisual.diameter : 32, borderRadius: route.name === 'Adicionar' ? addTabVisual.diameter / 2 : 10, alignItems: 'center', justifyContent: 'center', backgroundColor: route.name === 'Adicionar' ? (focused ? theme.colors.primaryStrong : theme.colors.primary) : 'transparent' }}>
+            <View style={{ width: route.name === 'Adicionar' ? addTabVisual.diameter : 36, height: route.name === 'Adicionar' ? addTabVisual.diameter : 32, borderRadius: route.name === 'Adicionar' ? addTabVisual.diameter / 2 : 10, alignItems: 'center', justifyContent: 'center', backgroundColor: route.name === 'Adicionar' ? theme.visual.actionGradient[0] : 'transparent', overflow: 'hidden' }}>
               {route.name === 'Adicionar' ? (
-                <View accessible={false} style={{ width: addTabVisual.iconSize, height: addTabVisual.iconSize, alignItems: 'center', justifyContent: 'center' }}>
-                  <View style={{ position: 'absolute', width: addTabVisual.iconSize * 0.75, height: addTabVisual.strokeWidth, borderRadius: addTabVisual.strokeWidth / 2, backgroundColor: theme.colors.onPrimary }} />
-                  <View style={{ position: 'absolute', width: addTabVisual.strokeWidth, height: addTabVisual.iconSize * 0.75, borderRadius: addTabVisual.strokeWidth / 2, backgroundColor: theme.colors.onPrimary }} />
-                </View>
-              ) : <Ionicons name={focused ? ({ Inicio: 'home', Lancamentos: 'list', Relatorios: 'wallet', Ajustes: 'settings' } as const)[route.name] : iconMap[route.name]} color={color} size={Math.max(size, 26)} />}
+                <>
+                  <LinearGradient pointerEvents="none" accessible={false}
+                    colors={focused ? theme.visual.addSelectedGradient : theme.visual.actionGradient}
+                    start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }}
+                    style={[StyleSheet.absoluteFill, { borderRadius: addTabVisual.diameter / 2 }]} />
+                  {focused && <View pointerEvents="none" accessible={false} style={[StyleSheet.absoluteFill, {
+                    borderRadius: addTabVisual.diameter / 2, borderWidth: 2, borderColor: theme.visual.addGlyph,
+                    margin: 3,
+                  }]} />}
+                  <View accessible={false} importantForAccessibility="no-hide-descendants" style={{ width: addTabVisual.iconSize, height: addTabVisual.iconSize, alignItems: 'center', justifyContent: 'center' }}>
+                    <View style={{ position: 'absolute', width: addTabVisual.iconSize * 0.875, height: addTabVisual.strokeWidth, borderRadius: addTabVisual.strokeWidth / 2, backgroundColor: theme.visual.addGlyph }} />
+                    <View style={{ position: 'absolute', width: addTabVisual.strokeWidth, height: addTabVisual.iconSize * 0.875, borderRadius: addTabVisual.strokeWidth / 2, backgroundColor: theme.visual.addGlyph }} />
+                  </View>
+                </>
+              ) : <Ionicons name={focused ? ({ Inicio: 'home', Lancamentos: 'list', Relatorios: 'wallet', Ajustes: 'settings' } as const)[route.name] : iconMap[route.name]} color={focused ? theme.colors.secondary : color} size={Math.max(size, 26)} />}
             </View>
           ),
         })}
