@@ -345,3 +345,17 @@ Validação manual pendente: no APK Preview, Finanças > Extrato em PDF, escolhe
 
 - Base UX10M28. Alteração de geometria do fundo decorativo, sem alterar a paleta; teste de proteção do controle de privacidade, dos dois arcos e da camada decorativa não interativa. TypeScript e 467 testes aprovados na cópia de validação; confirmar no repositório local.
 - Android (pendente): Ajustes > Aplicativo > Aparência > Claro/Escuro. Em cada tema, Início > Sua visão financeira: conferir os arcos elípticos no canto superior direito, sem rotação diagonal, o ícone de visualização no alinhamento original à direita e a ocultação/exibição dos valores. Sem alteração dos demais controles, dos dados existentes ou do degradê de Nova despesa.
+
+### UX10M30 — Restauração criptografada no Android
+
+- Backup demonstrativo UX10M29: SHA-256 idêntico no computador e no emulador, mas a validação nativa falhou. Contrato Android Expo Crypto 57: fromCombined recebe ByteArray; o backend Web aceita adicionalmente Base64.
+- Teste de regressão: a fronteira Android simulada exige Uint8Array, usando o wrapper Expo e criptografia Web reais; a versão anterior falha. Cobertura adicional das três possibilidades de padding Base64, interoperabilidade, adulteração, chave incorreta e payload inválido.
+- Na cópia de validação: TypeScript e 468 testes aprovados. O arquivo demonstrativo original foi validado adicionalmente pelo adaptador com a restrição ByteArray simulada, sem depender de btoa no adaptador. Confirmar na instalação Android real.
+- Validação manual obrigatória (pendente): APK Preview no emulador, restaurar o backup demonstrativo existente, verificar totais e criar um novo backup criptografado; validar restauração do novo arquivo. Não executar com dados reais nem publicar sem aprovação.
+
+### Preparação da versão 1.2.0
+
+- Base UX10M30. Validação de criação, validação e restauração do novo backup demonstrativo e persistência no emulador confirmadas pelo desenvolvedor.
+- Google Play: versão ativa 1.1.6, código 4. EAS: versionCode remoto 4; incremento automático em produção, código 5 previsto.
+- Preservar assinatura, package, dados e formato de backup. O arquivo .easignore exclui backups, pacotes, patches e artefatos locais do upload do código-fonte.
+- Pendentes: validação da configuração e do AAB, compatibilidade de API/16 KB, declarações de política e atualização pela faixa de teste interno antes de promover a produção.

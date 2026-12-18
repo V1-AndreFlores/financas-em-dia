@@ -770,3 +770,8 @@ Grupos principais em cartões compactos expansíveis, filhos em linhas com divis
 
 - Substituição das duas formas diagonais por dois arcos elípticos sobrepostos, recortados pelo canto superior direito do cartão, conforme a opção 1 aprovada para os temas claro e escuro.
 - Mantidos os gradientes e cores da UX10M28, o ícone de visualização alinhado à direita, sua área de toque e comportamento, conteúdo, dimensões e demais elementos do layout. Sem mudanças em dados, dependências, versão, splash ou outros componentes.
+
+## UX10M30 — compatibilidade da restauração criptografada no Android
+
+- Após falha de restauração de um backup demonstrativo íntegro, a entrada de AESSealedData.fromCombined passa a ser Uint8Array, conforme o contrato ByteArray da ponte Expo Crypto 57 no Android.
+- A representação Base64 do AAD é derivada dos mesmos bytes do contrato v1. Mantidos AES-256-GCM, chave de 256 bits, IV de 12 bytes, tag de 16 bytes, validação do envelope e dados, limites e limpeza de buffers de texto em claro. Sem alteração de layout, dependências, migrações, dados existentes ou versão.

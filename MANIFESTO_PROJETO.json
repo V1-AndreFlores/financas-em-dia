@@ -1,10 +1,15 @@
 {
   "project": "Finanças em Dia",
-  "baselineVersion": "1.1.6",
-  "generatedAt": "2026-12-17T17:46:00.626Z",
+  "baselineVersion": "1.2.0",
+  "generatedAt": "2026-12-18T01:11:04.950Z",
   "algorithm": "SHA-256",
-  "fileCount": 296,
+  "fileCount": 298,
   "files": [
+    {
+      "path": ".easignore",
+      "size": 639,
+      "sha256": "8a152ebb25b16189a697b7714aea26bce3a2c4ee4b756f8a1bfb98f7ebff180a"
+    },
     {
       "path": ".gitignore",
       "size": 440,
@@ -18,7 +23,7 @@
     {
       "path": "app.json",
       "size": 2068,
-      "sha256": "359a6f1b05bbc32fba70d78b309eca78793e3baeb86b71205b4416aee3ca073a"
+      "sha256": "d55c6effad1cc6ded2f4c536c9966f07c96317170ed50f6324585a406ad01f2e"
     },
     {
       "path": "App.tsx",
@@ -67,13 +72,13 @@
     },
     {
       "path": "docs/EVOLUCAO_FUNCIONAL.md",
-      "size": 118851,
-      "sha256": "97ba5164f40833c42c435d5f64a5a929b62a0d7dcb858658f29259e7728ebe14"
+      "size": 119447,
+      "sha256": "9f6af519a05853dc4a81d87deab57c15cbbac71c2f2f809534d67e967fb9a59a"
     },
     {
       "path": "docs/REFERENCIA_PROJETO.md",
-      "size": 36041,
-      "sha256": "7ed752d4c73dc80fe8422248afbed36461cd461c0d3f2d7b06062a32722098f5"
+      "size": 36069,
+      "sha256": "b631ea3da1596d5947643ed51519ce5123764c23f8ac91fdadab361cd1b3b126"
     },
     {
       "path": "docs/SIMULADOR_HABITACIONAL.md",
@@ -82,13 +87,18 @@
     },
     {
       "path": "docs/VALIDACAO.md",
-      "size": 57590,
-      "sha256": "4c496b7906f24517d823a53eddc4d29d6d5a861028ef70f978556e5bb48f55ba"
+      "size": 59356,
+      "sha256": "48ffc417fed9bbfee171604c3c0ced6a7352fc0acf18b87ee0705735683734e2"
     },
     {
       "path": "eas.json",
       "size": 421,
       "sha256": "ba62b68d4b3cf805e614d9aea442f3c5845b046289f6676a7d5556fc47edaa00"
+    },
+    {
+      "path": "FinancasEmDia-Demonstracao.fedbackup",
+      "size": 78121,
+      "sha256": "c8e58a95d1b090e37e494873f9d862e7991dcf173b8ef2ac7b2b7c75bf8de6c9"
     },
     {
       "path": "index.ts",
@@ -102,18 +112,18 @@
     },
     {
       "path": "package-lock.json",
-      "size": 270023,
-      "sha256": "7f88ec876f82ec671d300852e1903694c95ac253192bb0f0f401a47835711b13"
+      "size": 277102,
+      "sha256": "9aac754e0800d037a78b580ed28f1d7c749e59bcdee64ec3f6377912c914059a"
     },
     {
       "path": "package.json",
-      "size": 1589,
-      "sha256": "4b7e4fd5ea48139a4cb05ae3a346bd34e1f11d9263ec5e75618677d68be5dd29"
+      "size": 1639,
+      "sha256": "7660696d754464df8bd22ab5ed86b5a89939d0316d5a57d2c2c1ada655e191cc"
     },
     {
       "path": "README.md",
-      "size": 2492,
-      "sha256": "92eaaba116389d7ad7df136a79d664df8987c4d6f78ff35d82d5c4481c9596ce"
+      "size": 2369,
+      "sha256": "7d41b5c360ef37680a2b8262a99b587c5e5b91cec4551af4d86680102d7ead3b"
     },
     {
       "path": "scripts/benchmark-financial-reports.cjs",
@@ -123,7 +133,7 @@
     {
       "path": "scripts/generate-project-manifest.mjs",
       "size": 1905,
-      "sha256": "1975d7c3a5f51ad34694e9fd863aca8e38076c6746a21bf3facf5e60b995e195"
+      "sha256": "c0cd8f112f3a4239b60ca05bf1f78cd20374d08e9bae509eed77b6da84815608"
     },
     {
       "path": "src/application/navigation/AppNavigator.tsx",
@@ -507,8 +517,8 @@
     },
     {
       "path": "src/infrastructure/backup/portableBackup.native.ts",
-      "size": 3247,
-      "sha256": "b8e5b0d15eb843c4e3207eb4371f16ca50bf5b1b4048746f1daf6ea9d5ece644"
+      "size": 4872,
+      "sha256": "aad543a1ee00338a6f3cc29ae3ff3906b570183344a0587d876e69a47ee70a40"
     },
     {
       "path": "src/infrastructure/backup/portableBackup.web.ts",
@@ -1337,8 +1347,8 @@
     },
     {
       "path": "tests/native-portable-backup.test.cjs",
-      "size": 5583,
-      "sha256": "948e66119603a6a0650ba57d7cb2add641c77ad54cdd587df726aa85c89986bb"
+      "size": 6660,
+      "sha256": "f6b1a7c2a84100c88702fe6f27bdd719898a26853b75df40d97f89b9b7ead30e"
     },
     {
       "path": "tests/portable-backup.test.cjs",

@@ -4,7 +4,7 @@
 
 ## Estado da linha de desenvolvimento UX10M6
 
-- Versão declarada: 1.1.6; Expo SDK 57, React Native 0.86, React 19, TypeScript 6, Redux Toolkit e React Navigation. Conferir versões exatas em `package.json` e `package-lock.json`.
+- Versão declarada: 1.2.0 (candidata à publicação); Expo SDK 57, React Native 0.86, React 19, TypeScript 6, Redux Toolkit e React Navigation. Conferir versões exatas em `package.json` e `package-lock.json`.
 - Aplicativo offline-first, AsyncStorage na Web e SQLite nativo. A arquitetura existente separa domínio, aplicação, infraestrutura, features e apresentação. O código é a fonte de verdade para o comportamento atual.
 - Os módulos de manutenção/backup, séries, contas/transferências, cartões/faturas, dívidas, salários/receitas, planejamento, extrato/PDF, dashboard, orçamentos/metas e simulador habitacional já possuem implementação. Os detalhes, limitações e testes por etapa constam nos documentos correspondentes.
 - A navegação inferior apresenta Início, Registros, Adicionar, Finanças e Ajustes. Finanças concentra contas, cartões, dívidas e relatórios; Ajustes concentra configuração e segurança. A rota interna Relatorios é mantida. O crédito contratado não integra o saldo bancário.

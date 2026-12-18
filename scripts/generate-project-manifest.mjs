@@ -51,7 +51,7 @@ async function collectFiles(directory) {
 const files = (await collectFiles(root)).sort((a, b) => a.path.localeCompare(b.path));
 const manifest = {
   project: 'Finanças em Dia',
-  baselineVersion: '1.1.6',
+  baselineVersion: '1.2.0',
   generatedAt: new Date().toISOString(),
   algorithm: 'SHA-256',
   fileCount: files.length,
